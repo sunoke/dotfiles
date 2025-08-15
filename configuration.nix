@@ -2,17 +2,24 @@
 # your system. Help is available in the configuration.nix(5) man page, on
 # https://search.nixos.org/options and in the NixOS manual (`nixos-help`).
 
-{ config, lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 
 {
-  imports =
-    [ # Include the results of the hardware scan.
-      ./hardware-configuration.nix
-    ];
+  imports = [
+    # Include the results of the hardware scan.
+    ./hardware-configuration.nix
+  ];
 
-  hardware.opengl.enable = true;
   nixpkgs.config.allowUnfree = true;
-  nix.settings.experimental-features = [ "nix-command" "flakes" ];
+  nix.settings.experimental-features = [
+    "nix-command"
+    "flakes"
+  ];
 
   # Use the systemd-boot EFI boot loader.
   boot.loader.systemd-boot.enable = true;
@@ -21,7 +28,7 @@
   networking.hostName = "kichi"; # Define your hostname.
   # Pick only one of the below networking options.
   # networking.wireless.enable = true;  # Enables wireless support via wpa_supplicant.
-  networking.networkmanager.enable = true;  # Easiest to use and most distros use this by default.
+  networking.networkmanager.enable = true; # Easiest to use and most distros use this by default.
 
   # Set your time zone.
   time.timeZone = "Europe/Amsterdam";
@@ -34,7 +41,7 @@
   i18n.defaultLocale = "en_US.UTF-8";
   console = {
     font = "Lat2-Terminus16";
-  #   keyMap = "us";
+    #   keyMap = "us";
     useXkbConfig = true; # use xkb.options in tty.
   };
 
@@ -79,7 +86,10 @@
   users.users.sunoke = {
     shell = pkgs.nushell;
     isNormalUser = true;
-    extraGroups = [ "wheel" "networkmanager" ]; # Enable ‘sudo’ for the user.
+    extraGroups = [
+      "wheel"
+      "networkmanager"
+    ]; # Enable ‘sudo’ for the user.
     packages = with pkgs; [
       tree
       obsidian
@@ -96,8 +106,8 @@
     waylandCompositors = {
       hyperland = {
         prettyName = "Hyprland";
-	comment = "Hyperland compositor managed by UWSM";
-	binPath = "/run/current-system/sw/bin/Hyprland";
+        comment = "Hyperland compositor managed by UWSM";
+        binPath = "/run/current-system/sw/bin/Hyprland";
       };
     };
   };
@@ -129,6 +139,7 @@
     nwg-look
     nushell
     claude-code
+    zellij
   ];
 
   # Some programs need SUID wrappers, can be configured further or are
@@ -175,4 +186,3 @@
   system.stateVersion = "25.05"; # Did you read the comment?
 
 }
-

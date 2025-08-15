@@ -7,10 +7,11 @@
     home-manager.inputs.nixpkgs.follows = "nixpkgs";
     nixvim.url = "github:nix-community/nixvim";
     nixvim.inputs.nixpkgs.follows = "nixpkgs";
+    kickstart-nixvim.url = "github:JMartJonesy/kickstart.nixvim";
     # treefmt-nix.url = "github:numtide/treefmt-nix";
   };
 
-  outputs = { self, nixpkgs, home-manager, nixvim, ... }: 
+  outputs = { self, nixpkgs, home-manager, nixvim, kickstart-nixvim, ... }: 
     let
       lib = nixpkgs.lib;
       system = "x86_64-linux";
@@ -26,7 +27,7 @@
                 home-manager.useGlobalPkgs = true;
                 home-manager.useUserPackages = true;
                 home-manager.users.sunoke = ./home.nix;
-                home-manager.extraSpecialArgs = { inherit nixvim; };
+                home-manager.extraSpecialArgs = { inherit nixvim; inherit kickstart-nixvim; };
             }
           ];
         };

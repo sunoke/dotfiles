@@ -1,7 +1,10 @@
-{ config, pkgs, nixvim, ... }:
+{ config, pkgs, nixvim, kickstart-nixvim, ... }:
 
 {
-  imports = [ ./kickstart.nixvim/nixvim.nix ];
+  imports = [
+    kickstart-nixvim.homeManagerModules.default
+  ];
+
 
   # Home Manager needs a bit of information about you and the paths it should
   # manage.
@@ -99,4 +102,6 @@
   };
 
   home.file.".p10k.zsh".source = ./.p10k.zsh;
+
+  programs.nixvim.enable = true;
 }
