@@ -1,0 +1,3 @@
+[submodule "kickstart.nixvim"]
+	path = kickstart.nixvim
+	url = git@github.com:sunoke/kickstart.nixvim.git

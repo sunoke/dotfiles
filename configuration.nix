@@ -10,6 +10,7 @@
       ./hardware-configuration.nix
     ];
 
+  hardware.opengl.enable = true;
   nixpkgs.config.allowUnfree = true;
   nix.settings.experimental-features = [ "nix-command" "flakes" ];
 
@@ -127,6 +128,7 @@
     unzip
     nwg-look
     nushell
+    claude-code
   ];
 
   # Some programs need SUID wrappers, can be configured further or are
