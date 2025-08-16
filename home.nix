@@ -1,10 +1,15 @@
-{ config, pkgs, nixvim, kickstart-nixvim, ... }:
+{
+  config,
+  pkgs,
+  nixvim,
+  kickstart-nixvim,
+  ...
+}:
 
 {
   imports = [
     kickstart-nixvim.homeManagerModules.default
   ];
-
 
   # Home Manager needs a bit of information about you and the paths it should
   # manage.
@@ -94,7 +99,13 @@
         { name = "zsh-users/zsh-completions"; }
         { name = "zsh-users/zsh-autosuggestions"; }
         { name = "Aloxaf/fzf-tab"; }
-        { name = "romkatv/powerlevel10k"; tags = [ as:theme depth:1 ]; }
+        {
+          name = "romkatv/powerlevel10k";
+          tags = [
+            "as:theme"
+            "depth:1"
+          ];
+        }
       ];
     };
 
