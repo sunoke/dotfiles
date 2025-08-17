@@ -89,6 +89,8 @@
     extraGroups = [
       "wheel"
       "networkmanager"
+      "video"
+      "render"
     ]; # Enable ‘sudo’ for the user.
     packages = with pkgs; [
       tree
@@ -101,6 +103,8 @@
     enable = true;
     withUWSM = true;
   };
+
+  hardware.graphics.enable32Bit = true;
   programs.uwsm = {
     enable = true;
     waylandCompositors = {
@@ -116,6 +120,17 @@
   programs.appimage = {
     enable = true;
     binfmt = true;
+    #     package = pkgs.appimage-run.override {
+    #  extraPkgs =
+    #    pkgs: with pkgs; [
+    #      libglvnd
+    #      vulkan-loader
+    #      mesa
+    #      # Add 32-bit libraries for compatibility
+    #      pkgsi686Linux.mesa
+    #      pkgsi686Linux.libglvnd
+    #    ];
+    # };
   };
   programs.steam = {
     enable = true;
@@ -140,6 +155,7 @@
     nushell
     claude-code
     zellij
+    gemini-cli
   ];
 
   # Some programs need SUID wrappers, can be configured further or are
