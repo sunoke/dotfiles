@@ -28,6 +28,7 @@
   # The home.packages option allows you to install Nix packages into your
   # environment.
   home.packages = [
+    pkgs.brightnessctl
     # # Adds the 'hello' command to your environment. It prints a friendly
     # # "Hello, world!" when run.
     # pkgs.hello
@@ -115,4 +116,6 @@
   home.file.".p10k.zsh".source = ./.p10k.zsh;
 
   programs.nixvim.enable = true;
+
+  programs.hyprlock.enable = true;
 }

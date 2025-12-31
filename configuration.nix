@@ -30,6 +30,16 @@
   # networking.wireless.enable = true;  # Enables wireless support via wpa_supplicant.
   networking.networkmanager.enable = true; # Easiest to use and most distros use this by default.
 
+  hardware.bluetooth = {
+    enable = true;
+    powerOnBoot = true;
+    settings = {
+      General = {
+        Experimental = true; # Show battery charge of Bluetooth devices
+      };
+    };
+  };
+
   # Set your time zone.
   time.timeZone = "Europe/Amsterdam";
 
@@ -52,17 +62,15 @@
 
   # Fingerprint reader
   # From: https://wiki.nixos.org/wiki/Fingerprint_scanner
-  # Start the driver at boot
-  systemd.services.fprintd = {
-    wantedBy = [ "multi-user.target" ];
-    serviceConfig.Type = "simple";
-  };
   services.fprintd.enable = true;
-  services.fprintd.tod.enable = true;
-  services.fprintd.tod.driver = pkgs.libfprint-2-tod1-goodix;
+  # services.fprintd.tod.enable = true;
+  # services.fprintd.tod.driver = pkgs.libfprint-2-tod1-goodix;
+  security.pam.services.login.fprintAuth = true;
+  security.pam.services.sudo.fprintAuth = true;
 
   # Enable the X11 windowing system.
   # services.xserver.enable = true;
+  services.xserver.videoDrivers = [ "amdgpu" ];
 
   # Configure keymap in X11
   services.xserver.xkb.layout = "us";
@@ -105,6 +113,11 @@
   };
 
   hardware.graphics.enable32Bit = true;
+  hardware.graphics.enable = true; # Before 24.11: hardware.opengl.driSupport
+  hardware.graphics.extraPackages = with pkgs; [
+    rocmPackages.clr
+  ];
+
   programs.uwsm = {
     enable = true;
     waylandCompositors = {
@@ -156,6 +169,14 @@
     claude-code
     zellij
     gemini-cli
+    helix
+    libfprint
+    lutris
+    virt-manager
+    chromium
+    vifm
+    nautilus
+    fish
   ];
 
   # Some programs need SUID wrappers, can be configured further or are
