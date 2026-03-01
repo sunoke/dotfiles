@@ -8,7 +8,7 @@
 
 {
   imports = [
-    kickstart-nixvim.homeManagerModules.default
+    kickstart-nixvim.homeModules.default
   ];
 
   # Home Manager needs a bit of information about you and the paths it should

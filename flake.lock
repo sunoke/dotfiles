@@ -117,11 +117,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1755268924,
-        "narHash": "sha256-m4jwL5JoG+/sWQ2WYnej2SclvGAw3nykBsUuBweu89c=",
+        "lastModified": 1772351714,
+        "narHash": "sha256-cioOSapuFDZXfdQhCfI+vWG9cHQuGh4wnDHxXG3kSNY=",
         "owner": "sunoke",
         "repo": "kickstart.nixvim",
-        "rev": "a87a39743d95e83da79b2287790a81fe65123753",
+        "rev": "1c0b36a105decf695108357545de277108828c42",
         "type": "github"
       },
       "original": {
