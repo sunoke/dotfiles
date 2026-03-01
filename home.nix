@@ -1,8 +1,8 @@
 {
   config,
   pkgs,
-  nixvim,
   kickstart-nixvim,
+  opencode,
   ...
 }:
 
@@ -29,6 +29,9 @@
   # environment.
   home.packages = [
     pkgs.brightnessctl
+    pkgs.prusa-slicer
+    pkgs.claude-code
+    opencode.packages.x86_64-linux.default
     # # Adds the 'hello' command to your environment. It prints a friendly
     # # "Hello, world!" when run.
     # pkgs.hello
@@ -118,4 +121,6 @@
   programs.nixvim.enable = true;
 
   programs.hyprlock.enable = true;
+
+  programs.quickshell.enable = true;
 }
