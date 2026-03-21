@@ -77,7 +77,7 @@
 
   # Configure keymap in X11
   services.xserver.xkb.layout = "us";
-  services.xserver.xkb.options = "eurosign:e,caps:escape";
+  services.xserver.xkb.options = "eurosign:e";
 
   # Enable CUPS to print documents.
   # services.printing.enable = true;
@@ -101,6 +101,28 @@
     enable = true;
     wayland = {
       enable = true;
+    };
+  };
+
+  services.keyd = {
+    enable = true;
+    keyboards = {
+      laptop = {
+        ids = [ "0001:0001" ]; # AT Translated Set 2 keyboard (internal laptop keyboard)
+        settings = {
+          main = {
+            # CapsLock: tap for Escape, hold for navigation layer
+            capslock = "overload(nav, esc)";
+          };
+          "nav" = {
+            # Vim-like navigation: CapsLock+hjkl → arrow keys
+            h = "left";
+            j = "down";
+            k = "up";
+            l = "right";
+          };
+        };
+      };
     };
   };
 
@@ -185,7 +207,6 @@
     unzip
     nwg-look
     nushell
-    zellij
     gemini-cli
     helix
     libfprint
@@ -201,6 +222,23 @@
     mako
     swayidle
     zed-editor
+    tmux
+    swaybg
+    fzf
+    stow
+    bat
+    fd
+    zoxide
+    lua
+    luajit
+    luarocks
+    prettier
+    qmk
+
+    lazygit
+    tree-sitter
+    tree
+    sesh
 
     # KDE
     kdePackages.discover # Optional: Install if you use Flatpak or fwupd firmware update sevice
