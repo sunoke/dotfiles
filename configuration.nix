@@ -60,6 +60,14 @@
     nerd-fonts.lilex
   ];
 
+  services.ollama = {
+    enable = true;
+    package = pkgs.ollama-rocm;
+    environmentVariables = {
+      HSA_OVERRIDE_GFX_VERSION = "11.0.0"; # Spoof gfx1105 as gfx1100 for ROCm compatibility
+    };
+  };
+
   # Fingerprint reader
   # From: https://wiki.nixos.org/wiki/Fingerprint_scanner
   services.fprintd.enable = true;
@@ -212,7 +220,8 @@
     libfprint
     lutris
     virt-manager
-    chromium
+    ungoogled-chromium
+    brave
     vifm
     nautilus
     fish
@@ -239,6 +248,14 @@
     tree-sitter
     tree
     sesh
+    atuin
+
+    (python3.withPackages (python-pkgs: [
+      python-pkgs.pygobject3
+    ]))
+    libfprint
+    gusb
+    gobject-introspection
 
     # KDE
     kdePackages.discover # Optional: Install if you use Flatpak or fwupd firmware update sevice
