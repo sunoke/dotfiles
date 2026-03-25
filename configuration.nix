@@ -249,6 +249,7 @@
     tree
     sesh
     atuin
+    htop
 
     (python3.withPackages (python-pkgs: [
       python-pkgs.pygobject3
