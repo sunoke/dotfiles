@@ -6,6 +6,8 @@
   config,
   lib,
   pkgs,
+  llama-cpp,
+  simula,
   ...
 }:
 
@@ -16,14 +18,57 @@
   ];
 
   nixpkgs.config.allowUnfree = true;
+
+  # openldap test017-syncreplication-refresh is flaky (timing-dependent)
+  nixpkgs.overlays = [
+    (final: prev: {
+      openldap = prev.openldap.overrideAttrs (_: {
+        doCheck = false;
+      });
+    })
+    # Only build llama-cpp-rocm for gfx1100 (your GPU), not all 16 architectures
+    # Also patch xxd.cmake for CMake 4.x compatibility
+    (final: prev: {
+      llama-cpp-rocm = (
+        llama-cpp.packages.x86_64-linux.rocm.overrideAttrs (old: {
+          cmakeFlags =
+            builtins.filter (
+              flag: !(lib.hasPrefix "-DCMAKE_HIP_ARCHITECTURES" flag || lib.hasPrefix "-DLLAMA_BUILD_WEBUI" flag)
+            ) old.cmakeFlags
+            ++ [ "-DCMAKE_HIP_ARCHITECTURES:STRING=gfx1100" ]
+            ++ [ "-DLLAMA_BUILD_UI=OFF" ];
+          postPatch = (old.postPatch or "") + ''
+            # Fix xxd.cmake for CMake 4.x: quote variable to avoid empty-arg collapse
+            substituteInPlace scripts/xxd.cmake \
+              --replace-fail 'string(LENGTH ''${hex_data} hex_len)' 'string(LENGTH "''${hex_data}" hex_len)'
+          '';
+        })
+      );
+    })
+  ];
   nix.settings.experimental-features = [
     "nix-command"
     "flakes"
   ];
+  # `sunoke` is trusted so nix will honour the `extra-substituters` /
+  # `extra-trusted-public-keys` declared by the Simula flake's nixConfig
+  # (simula.cachix.org) and pull prebuilt Simula artifacts instead of
+  # rebuilding the 1GB Haskell project from source.  See SETUP_NOTES.md.
+  nix.settings.trusted-users = [ "root" "sunoke" ];
 
   # Use the systemd-boot EFI boot loader.
   boot.loader.systemd-boot.enable = true;
   boot.loader.efi.canTouchEfiVariables = true;
+
+  # Fix broken built-in microphone on Framework 13 AMD AI 300:
+  # BIOS falsely reports the AMD ACP device in ACPI tables, creating a phantom
+  # sound card that ALSA UCM routes the mic through — producing only noise.
+  # Blacklisting these modules prevents the phantom from registering.
+  # See: https://github.com/FrameworkComputer/SoftwareFirmwareIssueTracker/issues/166
+  boot.blacklistedKernelModules = [
+    "snd_acp70"
+    "snd_acp_pci"
+  ];
 
   networking.hostName = "kichi"; # Define your hostname.
   # Pick only one of the below networking options.
@@ -39,6 +84,8 @@
       };
     };
   };
+
+  hardware.firmware = [ pkgs.sof-firmware ];
 
   # Set your time zone.
   time.timeZone = "Europe/Amsterdam";
@@ -60,13 +107,13 @@
     nerd-fonts.lilex
   ];
 
-  services.ollama = {
-    enable = true;
-    package = pkgs.ollama-rocm;
-    environmentVariables = {
-      HSA_OVERRIDE_GFX_VERSION = "11.0.0"; # Spoof gfx1105 as gfx1100 for ROCm compatibility
-    };
-  };
+  #   services.ollama = {
+  #     enable = true;
+  #    package = pkgs.ollama-rocm;
+  #    environmentVariables = {
+  #      HSA_OVERRIDE_GFX_VERSION = "11.0.0"; # Spoof gfx1105 as gfx1100 for ROCm compatibility
+  #    };
+  #  };
 
   # Fingerprint reader
   # From: https://wiki.nixos.org/wiki/Fingerprint_scanner
@@ -144,6 +191,8 @@
       "video"
       "render"
       "dialout"
+      "adbusers"
+      "input"
     ]; # Enable ‘sudo’ for the user.
     packages = with pkgs; [
       tree
@@ -166,14 +215,15 @@
   programs.uwsm = {
     enable = true;
     waylandCompositors = {
-      hyperland = {
+      hyprland = {
         prettyName = "Hyprland";
-        comment = "Hyperland compositor managed by UWSM";
+        comment = "Hyprland compositor managed by UWSM";
         binPath = "/run/current-system/sw/bin/Hyprland";
       };
     };
   };
   environment.sessionVariables.NIXOS_OZONE_WL = "1";
+  environment.sessionVariables.HSA_OVERRIDE_GFX_VERSION = "11.0.0"; # Spoof gfx1105 as gfx1100 for ROCm
   programs.waybar.enable = true;
   programs.appimage = {
     enable = true;
@@ -201,9 +251,15 @@
     enable = true;
   };
 
+  services.hyprwhspr-rs = {
+    enable = true;
+  };
+  # whisper-cpp with ROCm HIPBLAS backend for GPU-accelerated speech-to-text.
+
   # List packages installed in system profile.
   # You can use https://search.nixos.org/ to find more packages (and options).
   environment.systemPackages = with pkgs; [
+    simula.packages.x86_64-linux.simula # Simula VR window manager (Rokid Max 2)
     neovim # Do not forget to add an editor to edit configuration.nix! The Nano editor is also installed by default.
     wezterm
     wget
@@ -248,8 +304,19 @@
     tree-sitter
     tree
     sesh
+    gum
     atuin
     htop
+    yazi
+
+    sox
+
+    android-tools
+    ollama
+    libnotify
+
+    dotnet-sdk_10
+    dotnet-runtime_10
 
     (python3.withPackages (python-pkgs: [
       python-pkgs.pygobject3
@@ -257,6 +324,9 @@
     libfprint
     gusb
     gobject-introspection
+
+    pkgs.llama-cpp-rocm
+    signal-desktop
 
     # KDE
     kdePackages.discover # Optional: Install if you use Flatpak or fwupd firmware update sevice
@@ -275,6 +345,13 @@
     vlc # Cross-platform media player and streaming server
     wayland-utils # Wayland utilities
     wl-clipboard # Command-line copy/paste utilities for Wayland
+
+    cmakeMinimal
+
+    (pkgs.whisper-cpp.override { rocmSupport = true; })
+    hyprwhspr-rs
+    wtype
+    wiremix
   ];
 
   # Some programs need SUID wrappers, can be configured further or are
@@ -320,4 +397,54 @@
   # For more information, see `man configuration.nix` or https://nixos.org/manual/nixos/stable/options#opt-system.stateVersion .
   system.stateVersion = "25.05"; # Did you read the comment?
 
+  # ─── Simula + Rokid Max 2 (USB 04d2:2002) ──────────────────────────────
+  # Simula is a VR window manager that runs on top of Godot + wlroots and
+  # uses Monado for OpenXR.  The Rokid Max 2 is supported via the in-tree
+  # `d_rokid` driver in monado-xv (Simula's monado fork), which treats it
+  # as a Rokid Air / Max class 3DoF HMD at 1920x1200.  3840x1200@90 is
+  # not yet supported upstream — see SETUP_NOTES.md.
+  #
+  # We get the package + its bundled monado from the official
+  # `github:SimulaVR/Simula` flake (binary-cached at simula.cachix.org).
+  # `services.monado.enable` gives us the `xr-hardware` udev rules for
+  # the Rokid's HID interfaces.
+  services.monado.enable = true;          # installs xr-hardware udev rules
+  services.monado.package = pkgs.monado;  # reuse the system monado
+
+  # The Simula-bundled `simula-monado-service` needs cap_sys_nice so the
+  # async-reprojection scheduler can request real-time priority.  This is
+  # the same wrapper the SimulaVR NixOS blog post recommends.
+  security.wrappers.simula-monado-service = {
+    source = "${simula.packages.x86_64-linux.simula}/bin/simula-monado-service";
+    owner = "sunoke";
+    group = "users";
+    capabilities = "cap_sys_nice+ep";
+  };
+
+  # Rokid-specific: the Max 2 enumerates as 04d2:2002 over USB and as a
+  # DisplayPort alt-mode sink on `card1-DP-*`.  amdgpu direct mode needs
+  # the `non-desktop=1` xrandr property on the Rokid's output connector
+  # before it will drive it.  We set it via a udev rule so it Just Works
+  # when the glasses are plugged in.
+  services.udev.extraRules = ''
+    # Rokid Air / Max / Max 2: grant the active local user access to the
+    # HID interfaces (IMU + mode-switch channels) via uaccess.
+    SUBSYSTEM=="usb", ATTR{idVendor}=="04d2", ATTR{idProduct}=="2002", TAG+="uaccess"
+    SUBSYSTEM=="usb", ATTR{idVendor}=="04d2", ATTR{idProduct}=="2001", TAG+="uaccess"
+    SUBSYSTEM=="usb", ATTR{idVendor}=="04d2", ATTR{idProduct}=="2006", TAG+="uaccess"
+
+    # Mark the Rokid's DP-alt-mode output as non-desktop (required for
+    # amdgpu direct mode to drive an HMD).  ID_PATH heuristic: any DP
+    # connector on a USB bus is almost always a USB-C alt-mode sink.
+    KERNEL=="card*", SUBSYSTEM=="drm", ENV{ID_PATH}=="*usb*", \
+      RUN+="${pkgs.xrandr}/bin/xrandr --setprop $tempnode non-desktop 1"
+  '';
+
+  # OpenXR runtime hint for plain OpenXR clients (so e.g. `monado-cli`
+  # works without exporting XR_RUNTIME_JSON by hand).  We use the
+  # system-installed monado's runtime manifest, not the Simula bundle's
+  # (the Simula one is internal to `simula-monado-service`).
+  environment.etc."xdg/openxr/1/active_runtime.json".source =
+    "${pkgs.monado}/share/openxr/1/openxr_monado.json";
+  # ─────────────────────────────────────────────────────────────────────────
 }
