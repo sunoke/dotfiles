@@ -547,7 +547,8 @@
         "nixpkgs": "nixpkgs",
         "nixvim": "nixvim",
         "opencode": "opencode",
-        "simula": "simula"
+        "simula": "simula",
+        "voicebox": "voicebox"
       }
     },
     "simula": {
@@ -790,6 +791,22 @@
       "original": {
         "owner": "numtide",
         "repo": "treefmt-nix",
+        "type": "github"
+      }
+    },
+    "voicebox": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1777235357,
+        "narHash": "sha256-hFKJ3jdUGSCSjfw6cpqeVvwWsj/Uv5SlTs36wNhNeLQ=",
+        "owner": "jamiepine",
+        "repo": "voicebox",
+        "rev": "b35b90961d5bc83a8b4e96e8b6ccde2a03152ff9",
+        "type": "github"
+      },
+      "original": {
+        "owner": "jamiepine",
+        "repo": "voicebox",
         "type": "github"
       }
     },

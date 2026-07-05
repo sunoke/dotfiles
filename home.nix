@@ -4,9 +4,184 @@
   kickstart-nixvim,
   opencode,
   simula,
+  voicebox,
   ...
 }:
 
+let
+  voiceboxPkgConfigPath = pkgs.lib.makeSearchPath "lib/pkgconfig" [
+    pkgs.openssl.dev
+    pkgs.zlib.dev
+    pkgs.glib.dev
+    pkgs.gtk3.dev
+    pkgs.gdk-pixbuf.dev
+    pkgs.pango.dev
+    pkgs.cairo.dev
+    pkgs.atk.dev
+    pkgs.alsa-lib.dev
+    pkgs.harfbuzz.dev
+    pkgs.libsoup_3.dev
+    pkgs.webkitgtk_4_1.dev
+    pkgs.libayatana-appindicator.dev
+    pkgs.dbus.dev
+  ];
+
+  voiceboxPkgConfigSharePath = pkgs.lib.makeSearchPath "share/pkgconfig" [
+    pkgs.openssl.dev
+    pkgs.zlib.dev
+    pkgs.glib.dev
+    pkgs.gtk3.dev
+    pkgs.gdk-pixbuf.dev
+    pkgs.pango.dev
+    pkgs.cairo.dev
+    pkgs.atk.dev
+    pkgs.alsa-lib.dev
+    pkgs.harfbuzz.dev
+    pkgs.libsoup_3.dev
+    pkgs.webkitgtk_4_1.dev
+    pkgs.libayatana-appindicator.dev
+    pkgs.dbus.dev
+  ];
+
+  voiceboxGstreamerOut = pkgs.lib.getOutput "out" pkgs.gst_all_1.gstreamer;
+
+  voiceboxGstPluginSystemPath = builtins.concatStringsSep ":" [
+    "${voiceboxGstreamerOut}/lib/gstreamer-1.0"
+    "${pkgs.gst_all_1.gst-plugins-base}/lib/gstreamer-1.0"
+    "${pkgs.gst_all_1.gst-plugins-good}/lib/gstreamer-1.0"
+    "${pkgs.gst_all_1.gst-plugins-bad}/lib/gstreamer-1.0"
+  ];
+
+  voiceboxGstPluginScanner = "${voiceboxGstreamerOut}/libexec/gstreamer-1.0/gst-plugin-scanner";
+
+  voiceboxFhs = pkgs.buildFHSEnv {
+    name = "voicebox-fhs";
+    targetPkgs = pkgs: with pkgs; [
+      bash
+      coreutils
+      git
+      just
+      bun
+      python312
+      rustc
+      cargo
+      pkg-config
+      openssl
+      openssl.dev
+      zlib
+      stdenv.cc.cc.lib
+      gtk3
+      webkitgtk_4_1
+      libsoup_3
+      glib-networking
+      cairo
+      pango
+      gdk-pixbuf
+      atk
+      harfbuzz
+      librsvg
+      libayatana-appindicator
+      alsa-lib
+      gst_all_1.gstreamer
+      gst_all_1.gst-plugins-base
+      gst_all_1.gst-plugins-good
+      gst_all_1.gst-plugins-bad
+      ffmpeg
+      sox
+      portaudio
+      dbus
+      libx11
+      libxcursor
+      libxi
+      libxrandr
+      libxext
+      libxfixes
+      libxcb
+      libxtst
+      libxkbcommon
+    ];
+    runScript = "bash";
+  };
+
+  voiceboxScript = pkgs.writeShellApplication {
+    name = "voicebox";
+    runtimeInputs = [ pkgs.coreutils ];
+    text = ''
+      set -euo pipefail
+
+      export VOICEBOX_DIR="''${XDG_DATA_HOME:-$HOME/.local/share}/voicebox"
+
+      if [ ! -e "$VOICEBOX_DIR/.pi-nix-source" ]; then
+        mkdir -p "$(dirname "$VOICEBOX_DIR")"
+        rm -rf "$VOICEBOX_DIR"
+        cp -r ${voicebox.outPath} "$VOICEBOX_DIR"
+        chmod -R u+w "$VOICEBOX_DIR"
+        touch "$VOICEBOX_DIR/.pi-nix-source"
+      fi
+
+      python <<'PY'
+from pathlib import Path
+replacements = {
+    Path("$VOICEBOX_DIR/tauri/src-tauri/src/main.rs"): [
+        ("    let _ = window.set_ignore_cursor_events(false);\n    let _ = window.show();\n", "    #[cfg(not(target_os = \"linux\"))]\n    let _ = window.set_ignore_cursor_events(false);\n    let _ = window.show();\n"),
+        ("                    if let Some(window) = handle_for_hide.get_webview_window(DICTATE_WINDOW_LABEL) {\n                        let _ = window.set_ignore_cursor_events(true);\n                        let _ = window.set_position(PhysicalPosition::new(-10_000, -10_000));\n                        let _ = window.hide();\n                    }\n", "                    if let Some(window) = handle_for_hide.get_webview_window(DICTATE_WINDOW_LABEL) {\n                        #[cfg(not(target_os = \"linux\"))]\n                        let _ = window.set_ignore_cursor_events(true);\n                        let _ = window.set_position(PhysicalPosition::new(-10_000, -10_000));\n                        let _ = window.hide();\n                    }\n"),
+    ],
+    Path("$VOICEBOX_DIR/tauri/src-tauri/src/hotkey_monitor.rs"): [
+        ("                let _ = window.set_ignore_cursor_events(false);\n                // Deliberately no set_focus() — taking key focus would yank\n", "                #[cfg(not(target_os = \"linux\"))]\n                let _ = window.set_ignore_cursor_events(false);\n                // Deliberately no set_focus() — taking key focus would yank\n"),
+    ],
+}
+for path, edits in replacements.items():
+    text = path.read_text()
+    for old, new in edits:
+        text = text.replace(old, new)
+    path.write_text(text)
+PY
+
+      echo "Starting Voicebox from $VOICEBOX_DIR"
+      echo "First run will build from source and can take a few minutes."
+      exec ${voiceboxFhs}/bin/voicebox-fhs -lc "export OPENSSL_DIR=${pkgs.openssl.dev}; export OPENSSL_LIB_DIR=${pkgs.openssl.out}/lib; export OPENSSL_INCLUDE_DIR=${pkgs.openssl.dev}/include; export PKG_CONFIG_PATH=${voiceboxPkgConfigPath}:${voiceboxPkgConfigSharePath}''${PKG_CONFIG_PATH:+:\$PKG_CONFIG_PATH}; export GST_PLUGIN_SYSTEM_PATH_1_0=${voiceboxGstPluginSystemPath}; export GST_PLUGIN_PATH_1_0=\$GST_PLUGIN_SYSTEM_PATH_1_0; export GST_PLUGIN_SCANNER=${voiceboxGstPluginScanner}; export GST_PLUGIN_SCANNER_1_0=${voiceboxGstPluginScanner}; cd \"$VOICEBOX_DIR\" && if [ ! -x backend/venv/bin/uvicorn ] || [ ! -x tauri/node_modules/.bin/tauri ]; then just setup; fi && just dev"
+    '';
+  };
+
+  voiceboxBuildScript = pkgs.writeShellApplication {
+    name = "voicebox-build";
+    runtimeInputs = [ pkgs.coreutils ];
+    text = ''
+      set -euo pipefail
+
+      export VOICEBOX_DIR="''${XDG_DATA_HOME:-$HOME/.local/share}/voicebox"
+
+      if [ ! -e "$VOICEBOX_DIR/.pi-nix-source" ]; then
+        mkdir -p "$(dirname "$VOICEBOX_DIR")"
+        rm -rf "$VOICEBOX_DIR"
+        cp -r ${voicebox.outPath} "$VOICEBOX_DIR"
+        chmod -R u+w "$VOICEBOX_DIR"
+        touch "$VOICEBOX_DIR/.pi-nix-source"
+      fi
+
+      python <<'PY'
+from pathlib import Path
+replacements = {
+    Path("$VOICEBOX_DIR/tauri/src-tauri/src/main.rs"): [
+        ("    let _ = window.set_ignore_cursor_events(false);\n    let _ = window.show();\n", "    #[cfg(not(target_os = \"linux\"))]\n    let _ = window.set_ignore_cursor_events(false);\n    let _ = window.show();\n"),
+        ("                    if let Some(window) = handle_for_hide.get_webview_window(DICTATE_WINDOW_LABEL) {\n                        let _ = window.set_ignore_cursor_events(true);\n                        let _ = window.set_position(PhysicalPosition::new(-10_000, -10_000));\n                        let _ = window.hide();\n                    }\n", "                    if let Some(window) = handle_for_hide.get_webview_window(DICTATE_WINDOW_LABEL) {\n                        #[cfg(not(target_os = \"linux\"))]\n                        let _ = window.set_ignore_cursor_events(true);\n                        let _ = window.set_position(PhysicalPosition::new(-10_000, -10_000));\n                        let _ = window.hide();\n                    }\n"),
+    ],
+    Path("$VOICEBOX_DIR/tauri/src-tauri/src/hotkey_monitor.rs"): [
+        ("                let _ = window.set_ignore_cursor_events(false);\n                // Deliberately no set_focus() — taking key focus would yank\n", "                #[cfg(not(target_os = \"linux\"))]\n                let _ = window.set_ignore_cursor_events(false);\n                // Deliberately no set_focus() — taking key focus would yank\n"),
+    ],
+}
+for path, edits in replacements.items():
+    text = path.read_text()
+    for old, new in edits:
+        text = text.replace(old, new)
+    path.write_text(text)
+PY
+
+      echo "Building Voicebox in $VOICEBOX_DIR"
+      exec ${voiceboxFhs}/bin/voicebox-fhs -lc "export OPENSSL_DIR=${pkgs.openssl.dev}; export OPENSSL_LIB_DIR=${pkgs.openssl.out}/lib; export OPENSSL_INCLUDE_DIR=${pkgs.openssl.dev}/include; export PKG_CONFIG_PATH=${voiceboxPkgConfigPath}:${voiceboxPkgConfigSharePath}''${PKG_CONFIG_PATH:+:\$PKG_CONFIG_PATH}; export GST_PLUGIN_SYSTEM_PATH_1_0=${voiceboxGstPluginSystemPath}; export GST_PLUGIN_PATH_1_0=\$GST_PLUGIN_SYSTEM_PATH_1_0; export GST_PLUGIN_SCANNER=${voiceboxGstPluginScanner}; export GST_PLUGIN_SCANNER_1_0=${voiceboxGstPluginScanner}; cd \"$VOICEBOX_DIR\" && if [ ! -x backend/venv/bin/uvicorn ] || [ ! -x tauri/node_modules/.bin/tauri ]; then just setup; fi && just build"
+    '';
+  };
+in
 {
   imports = [
     kickstart-nixvim.homeModules.default
@@ -33,6 +208,8 @@
     pkgs.prusa-slicer
     pkgs.claude-code
     opencode.packages.x86_64-linux.default
+    voiceboxScript
+    voiceboxBuildScript
     # # Adds the 'hello' command to your environment. It prints a friendly
     # # "Hello, world!" when run.
     # pkgs.hello

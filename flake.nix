@@ -22,6 +22,10 @@
     kickstart-nixvim.inputs.nixvim.follows = "nixvim";
     opencode.url = "github:GutMutCode/opencode-nix";
     opencode.inputs.nixpkgs.follows = "nixpkgs";
+    voicebox = {
+      url = "github:jamiepine/voicebox";
+      flake = false;
+    };
     llama-cpp.url = "github:ggml-org/llama.cpp";
     llama-cpp.inputs.nixpkgs.follows = "nixpkgs";
 
@@ -43,6 +47,7 @@
       nixvim,
       kickstart-nixvim,
       opencode,
+      voicebox,
       llama-cpp,
       simula,
       ...
@@ -70,6 +75,7 @@
                 inherit kickstart-nixvim;
                 inherit opencode;
                 inherit simula;
+                inherit voicebox;
               };
             }
           ];
