@@ -16,12 +16,15 @@
     home-manager.url = "github:nix-community/home-manager";
     home-manager.inputs.nixpkgs.follows = "nixpkgs";
     nixvim.url = "github:nix-community/nixvim";
-    nixvim.inputs.nixpkgs.follows = "nixpkgs";
     kickstart-nixvim.url = "github:sunoke/kickstart.nixvim";
     kickstart-nixvim.inputs.nixpkgs.follows = "nixpkgs";
     kickstart-nixvim.inputs.nixvim.follows = "nixvim";
     opencode.url = "github:GutMutCode/opencode-nix";
     opencode.inputs.nixpkgs.follows = "nixpkgs";
+    # TUIOS terminal multiplexer/workstation, pinned to its v0.10.1 release.
+    # Needs Go 1.26.8+ to build, so it keeps its own flake nixpkgs (no follows).
+    # https://tuios.dev/docs/getting-started
+    tuios.url = "github:Gaurav-Gosain/tuios/v0.10.1";
     voicebox = {
       url = "github:jamiepine/voicebox";
       flake = false;
@@ -50,6 +53,7 @@
       voicebox,
       llama-cpp,
       simula,
+      tuios,
       ...
     }:
     let
@@ -73,8 +77,10 @@
               home-manager.users.sunoke = ./home.nix;
               home-manager.extraSpecialArgs = {
                 inherit kickstart-nixvim;
+                inherit nixvim;
                 inherit opencode;
                 inherit simula;
+                inherit tuios;
                 inherit voicebox;
               };
             }

@@ -26,8 +26,9 @@
         doCheck = false;
       });
     })
-    # Only build llama-cpp-rocm for gfx1100 (your GPU), not all 16 architectures
-    # Also patch xxd.cmake for CMake 4.x compatibility
+    # Only build llama-cpp-rocm for gfx1100 (your GPU), not all architectures.
+    # The old xxd.cmake patch is no longer needed: upstream reshuffled the tree
+    # and `scripts/xxd.cmake` no longer exists in current llama.cpp.
     (final: prev: {
       llama-cpp-rocm = (
         llama-cpp.packages.x86_64-linux.rocm.overrideAttrs (old: {
@@ -37,11 +38,6 @@
             ) old.cmakeFlags
             ++ [ "-DCMAKE_HIP_ARCHITECTURES:STRING=gfx1100" ]
             ++ [ "-DLLAMA_BUILD_UI=OFF" ];
-          postPatch = (old.postPatch or "") + ''
-            # Fix xxd.cmake for CMake 4.x: quote variable to avoid empty-arg collapse
-            substituteInPlace scripts/xxd.cmake \
-              --replace-fail 'string(LENGTH ''${hex_data} hex_len)' 'string(LENGTH "''${hex_data}" hex_len)'
-          '';
         })
       );
     })
@@ -54,7 +50,10 @@
   # `extra-trusted-public-keys` declared by the Simula flake's nixConfig
   # (simula.cachix.org) and pull prebuilt Simula artifacts instead of
   # rebuilding the 1GB Haskell project from source.  See SETUP_NOTES.md.
-  nix.settings.trusted-users = [ "root" "sunoke" ];
+  nix.settings.trusted-users = [
+    "root"
+    "sunoke"
+  ];
 
   # Use the systemd-boot EFI boot loader.
   boot.loader.systemd-boot.enable = true;
@@ -183,7 +182,7 @@
 
   # Define a user account. Don't forget to set a password with ‘passwd’.
   users.users.sunoke = {
-    shell = pkgs.nushell;
+    shell = pkgs.zsh;
     isNormalUser = true;
     extraGroups = [
       "wheel"
@@ -200,10 +199,20 @@
     ];
   };
 
+  users.groups.libvirtd.members = [ "sunoke" ];
+
+  virtualisation.libvirtd.enable = true;
+
+  virtualisation.spiceUSBRedirection.enable = true;
+
   programs.firefox.enable = true;
   programs.hyprland = {
     enable = true;
     withUWSM = true;
+  };
+
+  programs.zsh = {
+    enable = true;
   };
 
   hardware.graphics.enable32Bit = true;
@@ -224,7 +233,9 @@
   };
   environment.sessionVariables.NIXOS_OZONE_WL = "1";
   environment.sessionVariables.HSA_OVERRIDE_GFX_VERSION = "11.0.0"; # Spoof gfx1105 as gfx1100 for ROCm
-  programs.waybar.enable = true;
+  # waybar removed — the bar is now a quickshell shell at
+  # ~/.config/quickshell/shell.qml (see home.nix: programs.quickshell),
+  # spawned by niri in ~/.config/niri/config.kdl
   programs.appimage = {
     enable = true;
     binfmt = true;
@@ -262,6 +273,7 @@
     simula.packages.x86_64-linux.simula # Simula VR window manager (Rokid Max 2)
     neovim # Do not forget to add an editor to edit configuration.nix! The Nano editor is also installed by default.
     wezterm
+    (warp-terminal.override { waylandSupport = true; })
     wget
     wofi
     git
@@ -408,8 +420,8 @@
   # `github:SimulaVR/Simula` flake (binary-cached at simula.cachix.org).
   # `services.monado.enable` gives us the `xr-hardware` udev rules for
   # the Rokid's HID interfaces.
-  services.monado.enable = true;          # installs xr-hardware udev rules
-  services.monado.package = pkgs.monado;  # reuse the system monado
+  services.monado.enable = true; # installs xr-hardware udev rules
+  services.monado.package = pkgs.monado; # reuse the system monado
 
   # The Simula-bundled `simula-monado-service` needs cap_sys_nice so the
   # async-reprojection scheduler can request real-time priority.  This is
@@ -438,6 +450,10 @@
     # connector on a USB bus is almost always a USB-C alt-mode sink.
     KERNEL=="card*", SUBSYSTEM=="drm", ENV{ID_PATH}=="*usb*", \
       RUN+="${pkgs.xrandr}/bin/xrandr --setprop $tempnode non-desktop 1"
+
+    # Luckfox Lyra (Rockchip RK3506): allow non-root access for flashing
+    # via rkdeveloptool / upgrade_tool (Maskrom/Loader mode VID 2207).
+    SUBSYSTEM=="usb", ATTRS{idVendor}=="2207", MODE="0666"
   '';
 
   # OpenXR runtime hint for plain OpenXR clients (so e.g. `monado-cli`

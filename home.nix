@@ -2,8 +2,10 @@
   config,
   pkgs,
   kickstart-nixvim,
+  nixvim,
   opencode,
   simula,
+  tuios,
   voicebox,
   ...
 }:
@@ -181,6 +183,13 @@ PY
       exec ${voiceboxFhs}/bin/voicebox-fhs -lc "export OPENSSL_DIR=${pkgs.openssl.dev}; export OPENSSL_LIB_DIR=${pkgs.openssl.out}/lib; export OPENSSL_INCLUDE_DIR=${pkgs.openssl.dev}/include; export PKG_CONFIG_PATH=${voiceboxPkgConfigPath}:${voiceboxPkgConfigSharePath}''${PKG_CONFIG_PATH:+:\$PKG_CONFIG_PATH}; export GST_PLUGIN_SYSTEM_PATH_1_0=${voiceboxGstPluginSystemPath}; export GST_PLUGIN_PATH_1_0=\$GST_PLUGIN_SYSTEM_PATH_1_0; export GST_PLUGIN_SCANNER=${voiceboxGstPluginScanner}; export GST_PLUGIN_SCANNER_1_0=${voiceboxGstPluginScanner}; cd \"$VOICEBOX_DIR\" && if [ ! -x backend/venv/bin/uvicorn ] || [ ! -x tauri/node_modules/.bin/tauri ]; then just setup; fi && just build"
     '';
   };
+  # Herdr (https://herdr.dev): desktop app for running coding agents, plus
+  # herdr-core, the server that keeps its terminals alive after the window
+  # closes. Packaged from official release tarballs; to update, bump the
+  # versions+hashes in flake/pkgs/. Note: the app wrapper defaults
+  # HERDR_TELEMETRY=0 (usage telemetry is on by default upstream).
+  herdrCore = pkgs.callPackage ./pkgs/herdr-core.nix { };
+  herdrApp = pkgs.callPackage ./pkgs/herdr-app.nix { inherit herdrCore; };
 in
 {
   imports = [
@@ -208,8 +217,11 @@ in
     pkgs.prusa-slicer
     pkgs.claude-code
     opencode.packages.x86_64-linux.default
+    tuios.packages.x86_64-linux.default
     voiceboxScript
     voiceboxBuildScript
+    herdrCore
+    herdrApp
     # # Adds the 'hello' command to your environment. It prints a friendly
     # # "Hello, world!" when run.
     # pkgs.hello
@@ -271,7 +283,7 @@ in
     syntaxHighlighting.enable = true;
 
     shellAliases = {
-      update = "sudo nixos-rebuild switch --flake /home/sunoke/.dotfiles/";
+      update = "sudo nixos-rebuild switch --flake /home/sunoke/flake#kichi";
     };
 
     zplug = {
@@ -297,7 +309,22 @@ in
   home.file.".p10k.zsh".source = ./.p10k.zsh;
   home.file.".config/mako/config".source = ./mako/config;
 
-  programs.nixvim.enable = true;
+  # Herdr app (see pkgs/herdr-app.nix): Catppuccin (mocha) theme, migrated
+  # from the old herdr TUI's config.toml ([theme] name = "catppuccin" —
+  # herdr's catppuccin is the mocha flavor). herdr-app only reads themes/,
+  # so a store symlink is fine. Note settings.json and keys.json are
+  # deliberately NOT declared here: the app rewrites both while running
+  # (zoom, Settings UI, key edits), so they must stay regular, mutable
+  # files in ~/.config/herdr-app.
+  xdg.configFile."herdr-app/themes/catppuccin.json" = {
+    source = ./herdr-app/themes/catppuccin.json;
+    force = true; # adopt the live-written copy on first activation
+  };
+
+  programs.nixvim = {
+    enable = true;
+    nixpkgs.source = nixvim.inputs.nixpkgs;
+  };
 
   programs.hyprlock.enable = true;
 
