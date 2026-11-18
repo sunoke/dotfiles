@@ -69,6 +69,26 @@
     "snd_acp_pci"
   ];
 
+  # Make the GTT actually usable for ROCm/HIP allocations on the Radeon 860M
+  # iGPU (Framework 13 AMD AI 300), so large models like huihui-27b-abliterated
+  # (~17 GB of weights, single 15.88 GiB tensor buffer) fit entirely on GPU.
+  # Two knobs are needed:
+  # - amdgpu.gttsize=24576 raises the GTT aperture to 24 GiB (what sysfs and
+  #   Ollama's scheduler see);
+  # - ttm.pages_limit raises TTM's actual per-allocation page budget, which
+  #   defaults to 50% of RAM (~15.3 GiB) and silently made the 15.88 GiB
+  #   cudaMalloc fail with "out of memory ... unable to allocate ROCm0 buffer".
+  # 5242880 pages x 4 KiB = 20 GiB. pages_limit is a cap, not a reservation,
+  # so the rest of RAM stays available to the OS (TTM allocates on demand).
+  # See ggml-org/llama.cpp#19818 (AMD's recommended ttm.pages_limit fix) and
+  # ollama#13196. Note: on consumer APUs only plain ttm.* works (not amdttm.*).
+  # Applies on reboot.
+  boot.kernelParams = [
+    "amdgpu.gttsize=24576"
+    "ttm.pages_limit=5242880"
+    "ttm.page_pool_size=5242880"
+  ];
+
   networking.hostName = "kichi"; # Define your hostname.
   # Pick only one of the below networking options.
   # networking.wireless.enable = true;  # Enables wireless support via wpa_supplicant.
@@ -106,13 +126,29 @@
     nerd-fonts.lilex
   ];
 
-  #   services.ollama = {
-  #     enable = true;
-  #    package = pkgs.ollama-rocm;
-  #    environmentVariables = {
-  #      HSA_OVERRIDE_GFX_VERSION = "11.0.0"; # Spoof gfx1105 as gfx1100 for ROCm compatibility
-  #    };
-  #  };
+  # Ollama with ROCm. The Radeon 860M (gfx1150) is not supported by ROCm, so
+  # we spoof it as gfx1100 (the same override already used for llama.cpp).
+  # Models: huihui_ai/qwen3-abliterated is the uncensored Qwen3 (abliterated);
+  # :8b = 5 GB Q4_K_M, :14b = 9 GB (also fits in the 32 GB unified memory).
+  services.ollama = {
+    enable = true;
+    # Static user: stable owner of /var/lib/ollama so the existing model
+    # store can be migrated into it with a deterministic chown.
+    user = "ollama";
+    package = pkgs.ollama-rocm;
+    rocmOverrideGfx = "11.0.0"; # Spoof gfx1150 as gfx1100 for ROCm
+    # Ollama 0.30+ ignores integrated GPUs by default (iGPU = unreliable for LLMs)
+    environmentVariables = {
+      OLLAMA_IGPU_ENABLE = "1"; # Use the Radeon 860M
+      OLLAMA_FLASH_ATTENTION = "1"; # Required for KV cache quantization on ROCm
+      OLLAMA_KV_CACHE_TYPE = "q8_0"; # Halve context memory without much quality loss
+    };
+    loadModels = [ "huihui_ai/qwen3-abliterated:8b" ];
+  };
+  # The module hardcodes DynamicUser=true even with a static `user`; that
+  # rotates the daemon's uid on every start and breaks ownership of the
+  # migrated model store. Force the static user to be really used.
+  systemd.services.ollama.serviceConfig.DynamicUser = lib.mkForce false;
 
   # Fingerprint reader
   # From: https://wiki.nixos.org/wiki/Fingerprint_scanner
@@ -150,6 +186,11 @@
   services.tailscale.enable = true;
 
   services.desktopManager.plasma6.enable = true;
+
+  # Both the plasma6 and niri modules set displayManager.defaultSession
+  # (mkDefault "plasma" vs "niri"), which collides — pin the login default
+  # here. Plasma stays selectable on the SDDM session chooser.
+  services.displayManager.defaultSession = "niri";
 
   services.displayManager.sddm = {
     enable = true;
@@ -261,6 +302,8 @@
   programs.niri = {
     enable = true;
   };
+  # niri 25.08+ auto-spawns xwayland-satellite (>= 0.7) if present in $PATH:
+  # it creates X11 sockets and exports $DISPLAY so X11 apps (Steam, etc.) work.
 
   services.hyprwhspr-rs = {
     enable = true;
@@ -270,6 +313,7 @@
   # List packages installed in system profile.
   # You can use https://search.nixos.org/ to find more packages (and options).
   environment.systemPackages = with pkgs; [
+    xwayland-satellite # required by niri's built-in Xwayland integration (Steam depends on it)
     simula.packages.x86_64-linux.simula # Simula VR window manager (Rokid Max 2)
     neovim # Do not forget to add an editor to edit configuration.nix! The Nano editor is also installed by default.
     wezterm
@@ -324,7 +368,7 @@
     sox
 
     android-tools
-    ollama
+    # ollama CLI comes from services.ollama (ollama-rocm)
     libnotify
 
     dotnet-sdk_10

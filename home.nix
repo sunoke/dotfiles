@@ -201,6 +201,9 @@ in
   # manage.
   home.username = "sunoke";
   home.homeDirectory = "/home/sunoke";
+  # ~/.local/bin holds agent CLIs installed beside their apps (e.g. desk, from
+  # the Herdr Desk panel mod); put it on every shell's PATH.
+  home.sessionPath = [ "${config.home.homeDirectory}/.local/bin" ];
 
   # This value determines the Home Manager release that your configuration is
   # compatible with. This helps avoid breakage when a new Home Manager release
