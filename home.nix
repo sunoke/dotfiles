@@ -4,6 +4,7 @@
   kickstart-nixvim,
   nixvim,
   opencode,
+  pi,
   simula,
   tuios,
   voicebox,
@@ -218,6 +219,7 @@ in
     pkgs.claude-code
     opencode.packages.x86_64-linux.default
     tuios.packages.x86_64-linux.default
+    pi.packages.x86_64-linux.default
     voiceboxScript
     voiceboxBuildScript
     herdrCore

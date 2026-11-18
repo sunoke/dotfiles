@@ -25,6 +25,9 @@
     # Needs Go 1.26.8+ to build, so it keeps its own flake nixpkgs (no follows).
     # https://tuios.dev/docs/getting-started
     tuios.url = "github:Gaurav-Gosain/tuios/v0.10.1";
+    # Pi coding agent (pi.dev) — vendored from ~/Projects/pi.dev (not on GitHub
+    # yet). Swap to "github:sunoke/pi" if/when it's pushed.
+    pi.url = "path:./pi";
     voicebox = {
       url = "github:jamiepine/voicebox";
       flake = false;
@@ -52,6 +55,7 @@
       opencode,
       voicebox,
       llama-cpp,
+      pi,
       simula,
       tuios,
       ...
@@ -81,6 +85,7 @@
                 inherit opencode;
                 inherit simula;
                 inherit tuios;
+                inherit pi;
                 inherit voicebox;
               };
             }
