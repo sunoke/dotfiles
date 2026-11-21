@@ -219,6 +219,7 @@ in
   home.packages = [
     pkgs.brightnessctl
     pkgs.prusa-slicer
+    pkgs.gh
     pkgs.claude-code
     opencode.packages.x86_64-linux.default
     tuios.packages.x86_64-linux.default
