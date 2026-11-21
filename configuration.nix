@@ -30,16 +30,21 @@
     # The old xxd.cmake patch is no longer needed: upstream reshuffled the tree
     # and `scripts/xxd.cmake` no longer exists in current llama.cpp.
     (final: prev: {
-      llama-cpp-rocm = (
-        llama-cpp.packages.x86_64-linux.rocm.overrideAttrs (old: {
+      llama-cpp-rocm =
+        (llama-cpp.packages.x86_64-linux.rocm.override { useWebUi = false; }).overrideAttrs (old: {
+          # Upstream's `webui` node build is broken (ggml-org/llama.cpp#32252:
+          # the @ggml-org/llama-brand npm package ships without the favicon
+          # assets the build requires). We build the server with the UI
+          # disabled (-DLLAMA_BUILD_UI=OFF), so replace the webui derivation
+          # with a no-op to keep it out of the build plan.
+          webui = prev.runCommand "llama-ui-skipped" { } "mkdir -p $out";
           cmakeFlags =
             builtins.filter (
               flag: !(lib.hasPrefix "-DCMAKE_HIP_ARCHITECTURES" flag || lib.hasPrefix "-DLLAMA_BUILD_WEBUI" flag)
             ) old.cmakeFlags
             ++ [ "-DCMAKE_HIP_ARCHITECTURES:STRING=gfx1100" ]
             ++ [ "-DLLAMA_BUILD_UI=OFF" ];
-        })
-      );
+        });
     })
   ];
   nix.settings.experimental-features = [
@@ -317,7 +322,6 @@
     simula.packages.x86_64-linux.simula # Simula VR window manager (Rokid Max 2)
     neovim # Do not forget to add an editor to edit configuration.nix! The Nano editor is also installed by default.
     wezterm
-    (warp-terminal.override { waylandSupport = true; })
     wget
     wofi
     git
@@ -327,7 +331,6 @@
     unzip
     nwg-look
     nushell
-    gemini-cli
     helix
     libfprint
     lutris
@@ -342,7 +345,6 @@
     swaylock
     mako
     swayidle
-    zed-editor
     tmux
     swaybg
     fzf
@@ -467,15 +469,14 @@
   services.monado.enable = true; # installs xr-hardware udev rules
   services.monado.package = pkgs.monado; # reuse the system monado
 
-  # The Simula-bundled `simula-monado-service` needs cap_sys_nice so the
-  # async-reprojection scheduler can request real-time priority.  This is
-  # the same wrapper the SimulaVR NixOS blog post recommends.
-  security.wrappers.simula-monado-service = {
-    source = "${simula.packages.x86_64-linux.simula}/bin/simula-monado-service";
-    owner = "sunoke";
-    group = "users";
-    capabilities = "cap_sys_nice+ep";
-  };
+  # `simula-monado-service` ships as a bash script in current Simula, and
+  # NixOS 26.11's ensure-wrapper-integrity check refuses wrappers whose target
+  # isn't an ELF. The old cap_sys_nice wrapper was a no-op regardless: the
+  # kernel ignores file capabilities on scripts, so dropping it keeps the
+  # exact effective behavior the system had before. If reprojection ever
+  # jitters, re-add real-time scheduling by wrapping simula's pinned
+  # monado-service ELF and patching the Simula launcher to exec it
+  # (separate task; needs a rebuild of the simula package).
 
   # Rokid-specific: the Max 2 enumerates as 04d2:2002 over USB and as a
   # DisplayPort alt-mode sink on `card1-DP-*`.  amdgpu direct mode needs
