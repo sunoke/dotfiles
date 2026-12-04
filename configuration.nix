@@ -190,6 +190,9 @@
 
   services.tailscale.enable = true;
 
+  # Nod's official Linux release is distributed as a Flatpak.
+  services.flatpak.enable = true;
+
   services.desktopManager.plasma6.enable = true;
 
   # Both the plasma6 and niri modules set displayManager.defaultSession
@@ -238,6 +241,7 @@
       "dialout"
       "adbusers"
       "input"
+      "kvm" # Nod's local assistant runtime uses /dev/kvm
     ]; # Enable ‘sudo’ for the user.
     packages = with pkgs; [
       tree
