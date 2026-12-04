@@ -8,6 +8,7 @@
   simula,
   tuios,
   voicebox,
+  voxtype,
   ...
 }:
 
@@ -195,14 +196,15 @@ in
 {
   imports = [
     kickstart-nixvim.homeModules.default
+    voxtype.homeManagerModules.default
   ];
 
   # Home Manager needs a bit of information about you and the paths it should
   # manage.
   home.username = "sunoke";
   home.homeDirectory = "/home/sunoke";
-  # ~/.local/bin holds agent CLIs installed beside their apps (e.g. desk, from
-  # the Herdr Desk panel mod); put it on every shell's PATH.
+  # ~/.local/bin holds agent CLIs installed beside their apps; put it on every
+  # shell's PATH.
   home.sessionPath = [ "${config.home.homeDirectory}/.local/bin" ];
 
   # This value determines the Home Manager release that your configuration is
@@ -228,57 +230,69 @@ in
     voiceboxBuildScript
     herdrCore
     herdrApp
-    # # Adds the 'hello' command to your environment. It prints a friendly
-    # # "Hello, world!" when run.
-    # pkgs.hello
-
-    # # It is sometimes useful to fine-tune packages, for example, by applying
-    # # overrides. You can do that directly here, just don't forget the
-    # # parentheses. Maybe you want to install Nerd Fonts with a limited number of
-    # # fonts?
-    # (pkgs.nerdfonts.override { fonts = [ "FantasqueSansMono" ]; })
-
-    # # You can also create simple shell scripts directly inside your
-    # # configuration. For example, this adds a command 'my-hello' to your
-    # # environment:
-    # (pkgs.writeShellScriptBin "my-hello" ''
-    #   echo "Hello, ${config.home.username}!"
-    # '')
   ];
 
-  # Home Manager is pretty good at managing dotfiles. The primary way to manage
-  # plain files is through 'home.file'.
-  home.file = {
-    # # Building this configuration will create a copy of 'dotfiles/screenrc' in
-    # # the Nix store. Activating the configuration will then make '~/.screenrc' a
-    # # symlink to the Nix store copy.
-    # ".screenrc".source = dotfiles/screenrc;
+  home.sessionVariables.EDITOR = "nvim";
 
-    # # You can also set the file content immediately.
-    # ".gradle/gradle.properties".text = ''
-    #   org.gradle.console=verbose
-    #   org.gradle.daemon.idletimeout=3600000
-    # '';
-  };
-
-  # Home Manager can also manage your environment variables through
-  # 'home.sessionVariables'. These will be explicitly sourced when using a
-  # shell provided by Home Manager. If you don't want to manage your shell
-  # through Home Manager then you have to manually source 'hm-session-vars.sh'
-  # located at either
-  #
-  #  ~/.nix-profile/etc/profile.d/hm-session-vars.sh
-  #
-  # or
-  #
-  #  ~/.local/state/nix/profiles/profile/etc/profile.d/hm-session-vars.sh
-  #
-  # or
-  #
-  #  /etc/profiles/per-user/sunoke/etc/profile.d/hm-session-vars.sh
-  #
-  home.sessionVariables = {
-    EDITOR = "nvim";
+  # Local, offline dictation. The Framework logo key without Fn arrives as
+  # KEY_MEDIA (evdev 226), distinct from F12. Voxtype's evdev listener sees
+  # both press and release, unlike a niri binding; sunoke is in `input`.
+  programs.voxtype = {
+    enable = true;
+    # v1.3.1's upstream flake omits SQLite even though its binaries link
+    # libsqlite3. The local patch also defaults push-to-talk to `code`, which
+    # upstream 1.3.1 cannot otherwise do for its built-in evdev hotkey.
+    package = voxtype.packages.x86_64-linux.voxtype-vulkan-unwrapped.overrideAttrs (old: {
+      buildInputs = (old.buildInputs or [ ]) ++ [ pkgs.sqlite ];
+      patches = (old.patches or [ ]) ++ [ ./patches/voxtype-ptt-code-profile.patch ];
+    });
+    model.name = "large-v3-turbo";
+    service.enable = true;
+    settings = {
+      hotkey = {
+        enabled = true;
+        key = "MEDIA";
+        mode = "push_to_talk";
+      };
+      audio = {
+        max_duration_secs = 180;
+        feedback.enabled = true;
+      };
+      # Do not offer to enable meeting transcription when the daemon starts.
+      meeting.offer_enable = false;
+      whisper = {
+        language = "en";
+        threads = 8;
+        # Generic fallback. The default `code` profile appends the product
+        # vocabulary below for Framework-key push-to-talk and both toggles.
+        initial_prompt = "Software development dictation.";
+      };
+      output = {
+        mode = "type";
+        fallback_to_clipboard = true;
+        pre_type_delay_ms = 100;
+      };
+      # Explicit profile used by niri, the bar, and (through the local package
+      # patch above) Framework-key push-to-talk. An explicit modifier wins.
+      profiles.code.vocabulary.terms = [
+        "Quickshell"
+        "niri"
+        "Herdr"
+        "pi"
+      ];
+      text = {
+        spoken_punctuation = true;
+        replacements = {
+          "vox type" = "Voxtype";
+          "nix os" = "NixOS";
+          "quick show" = "Quickshell";
+          "quick shell" = "Quickshell";
+          "neary" = "niri";
+          "herder" = "Herdr";
+          "p i" = "pi";
+        };
+      };
+    };
   };
 
   # Let Home Manager install and manage itself.
@@ -313,18 +327,31 @@ in
   };
 
   home.file.".p10k.zsh".source = ./.p10k.zsh;
-  home.file.".config/mako/config".source = ./mako/config;
+  xdg.configFile."alacritty" = {
+    source = ./alacritty;
+    recursive = true;
+  };
+  xdg.configFile."mako/config".source = ./mako/config;
+  xdg.configFile."niri/config.kdl".source = ./niri/config.kdl;
+  xdg.configFile."quickshell/shell.qml".source = ./quickshell/shell.qml;
 
-  # Herdr app (see pkgs/herdr-app.nix): Catppuccin (mocha) theme, migrated
-  # from the old herdr TUI's config.toml ([theme] name = "catppuccin" —
-  # herdr's catppuccin is the mocha flavor). herdr-app only reads themes/,
-  # so a store symlink is fine. Note settings.json and keys.json are
+  # Herdr app (see pkgs/herdr-app.nix): custom terminal themes. herdr-app
+  # only reads themes/, so store symlinks are fine. Note settings.json and keys.json are
   # deliberately NOT declared here: the app rewrites both while running
   # (zoom, Settings UI, key edits), so they must stay regular, mutable
   # files in ~/.config/herdr-app.
   xdg.configFile."herdr-app/themes/catppuccin.json" = {
     source = ./herdr-app/themes/catppuccin.json;
     force = true; # adopt the live-written copy on first activation
+  };
+  xdg.configFile."herdr-app/themes/cyberpunk.json" = {
+    source = ./herdr-app/themes/cyberpunk.json;
+    force = true;
+  };
+
+  home.file.".pi/agent/themes/cyberpunk.json" = {
+    source = ./pi/cyberpunk.json;
+    force = true;
   };
 
   programs.nixvim = {

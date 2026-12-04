@@ -1,0 +1,16 @@
+[general]
+import = [
+    #    "~/.config/alacritty/themes/everforest_dark.toml"
+    "~/.config/alacritty/themes/catppuccin-mocha.toml"
+]
+
+[env]
+TERM = "xterm-256color"
+
+[window]
+opacity = 0.9
+blur = true
+dynamic_padding = true
+
+[colors]
+transparent_background_colors = true

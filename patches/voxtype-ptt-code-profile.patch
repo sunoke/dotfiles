@@ -1,0 +1,14 @@
+--- a/src/daemon.rs
++++ b/src/daemon.rs
+@@ -6618,7 +6618,11 @@
+                                 if !self.accept_model_override(model_override.as_deref()).await {
+                                     continue;
+                                 }
++                                // Local default for Framework-key push-to-talk.
++                                // An explicit profile modifier still takes precedence.
++                                let profile_override = profile_override.or_else(|| Some("code".to_string()));
++
+                                 // Write profile override file if a profile modifier was held
+                                 if let Some(ref profile_name) = profile_override {
+                                     write_profile_override(profile_name);
+                                 }

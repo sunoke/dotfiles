@@ -12,10 +12,10 @@
   };
 
   inputs = {
-    nixpkgs.url = "nixpkgs/nixos-unstable";
-    home-manager.url = "github:nix-community/home-manager";
+    nixpkgs.url = "nixpkgs/nixos-26.11";
+    home-manager.url = "github:nix-community/home-manager/release-26.11";
     home-manager.inputs.nixpkgs.follows = "nixpkgs";
-    nixvim.url = "github:nix-community/nixvim";
+    nixvim.url = "github:nix-community/nixvim/nixos-26.11";
     kickstart-nixvim.url = "github:sunoke/kickstart.nixvim";
     kickstart-nixvim.inputs.nixpkgs.follows = "nixpkgs";
     kickstart-nixvim.inputs.nixvim.follows = "nixvim";
@@ -32,6 +32,10 @@
       url = "github:jamiepine/voicebox";
       flake = false;
     };
+    # Local push-to-talk dictation. Pin stable releases; Vulkan supports the
+    # Framework 13's Radeon 860M without a separate ROCm runtime.
+    voxtype.url = "github:peteonrails/voxtype/v1.3.1";
+    voxtype.inputs.nixpkgs.follows = "nixpkgs";
     llama-cpp.url = "github:ggml-org/llama.cpp";
     llama-cpp.inputs.nixpkgs.follows = "nixpkgs";
 
@@ -54,6 +58,7 @@
       kickstart-nixvim,
       opencode,
       voicebox,
+      voxtype,
       llama-cpp,
       pi,
       simula,
@@ -87,6 +92,7 @@
                 inherit tuios;
                 inherit pi;
                 inherit voicebox;
+                inherit voxtype;
               };
             }
           ];

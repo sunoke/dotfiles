@@ -25,11 +25,11 @@
 # behaves like a source build: no self-updates, it only checks the core).
 stdenv.mkDerivation rec {
   pname = "herdr-app";
-  version = "0.1.16";
+  version = "0.1.18";
 
   src = fetchurl {
     url = "https://releases.herdr.dev/app/${version}/herdr-app-linux-x86_64.tar.gz";
-    sha256 = "sha256-KC0mMhlrI4IGz+Zr+2HA+vKZyhyRhDvQdlIbvjZXEhY=";
+    sha256 = "sha256-ihHt153UCzSfcobPUZELYuIRNtr48DAFqf0sTcWDD4M=";
   };
 
   nativeBuildInputs = [ autoPatchelfHook makeWrapper ];

@@ -310,9 +310,8 @@
   # niri 25.08+ auto-spawns xwayland-satellite (>= 0.7) if present in $PATH:
   # it creates X11 sockets and exports $DISPLAY so X11 apps (Steam, etc.) work.
 
-  services.hyprwhspr-rs = {
-    enable = true;
-  };
+  # Voxtype replaces hyprwhspr-rs; its user service is configured in home.nix.
+  services.hyprwhspr-rs.enable = false;
   # whisper-cpp with ROCm HIPBLAS backend for GPU-accelerated speech-to-text.
 
   # List packages installed in system profile.

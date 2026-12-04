@@ -13,11 +13,11 @@
 # update it. To update Herdr, bump the versions+hashes here and rebuild.
 stdenv.mkDerivation rec {
   pname = "herdr-core";
-  version = "0.1.21";
+  version = "0.1.22";
 
   src = fetchurl {
     url = "https://releases.herdr.dev/core/${version}/herdr-core-linux-x86_64.tar.gz";
-    sha256 = "sha256-eEJHVcEKQN3jigvbVcIKwZcG6a4F7Wj8Ks8fz/DZQcE=";
+    sha256 = "sha256-MFTsOZLOgMVxXXIcqp3O+mBWch0V3BE/R1CvznY7pd8=";
   };
 
   # The tarball is flat (herdr-core, LICENSE, THIRD-PARTY-NOTICES at root).
