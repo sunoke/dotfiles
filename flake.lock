@@ -711,26 +711,6 @@
         "type": "github"
       }
     },
-    "opencode": {
-      "inputs": {
-        "nixpkgs": [
-          "nixpkgs"
-        ]
-      },
-      "locked": {
-        "lastModified": 1790143167,
-        "narHash": "sha256-70PZjNt3CvvHTQGhpCsOeoNCLy6T310gCb5c0T2ETPw=",
-        "owner": "GutMutCode",
-        "repo": "opencode-nix",
-        "rev": "0ac6e431ce2b0886cc9fb75a86c057e4b4a99a24",
-        "type": "github"
-      },
-      "original": {
-        "owner": "GutMutCode",
-        "repo": "opencode-nix",
-        "type": "github"
-      }
-    },
     "pi": {
       "inputs": {
         "nixpkgs": "nixpkgs_3"
@@ -752,7 +732,6 @@
         "llama-cpp": "llama-cpp",
         "nixpkgs": "nixpkgs",
         "nixvim": "nixvim",
-        "opencode": "opencode",
         "pi": "pi",
         "simula": "simula",
         "tuios": "tuios",

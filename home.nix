@@ -3,7 +3,6 @@
   pkgs,
   kickstart-nixvim,
   nixvim,
-  opencode,
   pi,
   simula,
   tuios,
@@ -190,6 +189,7 @@ PY
   # closes. Packaged from official release tarballs; to update, bump the
   # versions+hashes in flake/pkgs/. Note: the app wrapper defaults
   # HERDR_TELEMETRY=0 (usage telemetry is on by default upstream).
+  opencode = pkgs.callPackage ./pkgs/opencode.nix { };
   herdrCore = pkgs.callPackage ./pkgs/herdr-core.nix { };
   herdrApp = pkgs.callPackage ./pkgs/herdr-app.nix { inherit herdrCore; };
 in
@@ -223,7 +223,8 @@ in
     pkgs.prusa-slicer
     pkgs.gh
     pkgs.claude-code
-    opencode.packages.x86_64-linux.default
+    opencode.cli
+    opencode.desktop
     tuios.packages.x86_64-linux.default
     pi.packages.x86_64-linux.default
     voiceboxScript

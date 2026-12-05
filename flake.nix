@@ -19,8 +19,6 @@
     kickstart-nixvim.url = "github:sunoke/kickstart.nixvim";
     kickstart-nixvim.inputs.nixpkgs.follows = "nixpkgs";
     kickstart-nixvim.inputs.nixvim.follows = "nixvim";
-    opencode.url = "github:GutMutCode/opencode-nix";
-    opencode.inputs.nixpkgs.follows = "nixpkgs";
     # TUIOS terminal multiplexer/workstation, pinned to its v0.10.1 release.
     # Needs Go 1.26.8+ to build, so it keeps its own flake nixpkgs (no follows).
     # https://tuios.dev/docs/getting-started
@@ -56,7 +54,6 @@
       home-manager,
       nixvim,
       kickstart-nixvim,
-      opencode,
       voicebox,
       voxtype,
       llama-cpp,
@@ -87,7 +84,6 @@
               home-manager.extraSpecialArgs = {
                 inherit kickstart-nixvim;
                 inherit nixvim;
-                inherit opencode;
                 inherit simula;
                 inherit tuios;
                 inherit pi;
