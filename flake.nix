@@ -1,5 +1,5 @@
 {
-  description = "kichi flake (Framework 13 AMD AI 300)";
+  description = "NixOS hosts: kichi (Framework 13) and hashi (Chuwi i3)";
 
   inputs = {
     nixpkgs.url = "nixpkgs/nixos-26.11";
@@ -45,6 +45,11 @@
     in
     {
       nixosConfigurations = {
+        hashi = lib.nixosSystem {
+          inherit system;
+          modules = [ ./hosts/hashi/configuration.nix ];
+        };
+
         kichi = lib.nixosSystem {
           inherit system;
           modules = [
