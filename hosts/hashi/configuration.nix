@@ -30,7 +30,9 @@
   users.users.sunoke = {
     isNormalUser = true;
     extraGroups = [ "wheel" "libvirtd" ];
-    # Add your workstation public key to openssh.authorizedKeys.keys before install.
+    openssh.authorizedKeys.keys = [
+      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFR7zzfCbnn4skRNgWEL14ToqNe2KPNOxS2CoH77p0Ox sunoke@kichi"
+    ];
   };
   system.stateVersion = "26.11";
 }
