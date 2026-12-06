@@ -6,8 +6,6 @@
   config,
   lib,
   pkgs,
-  llama-cpp,
-  simula,
   ...
 }:
 
@@ -19,42 +17,10 @@
 
   nixpkgs.config.allowUnfree = true;
 
-  # openldap test017-syncreplication-refresh is flaky (timing-dependent)
-  nixpkgs.overlays = [
-    (final: prev: {
-      openldap = prev.openldap.overrideAttrs (_: {
-        doCheck = false;
-      });
-    })
-    # Only build llama-cpp-rocm for gfx1100 (your GPU), not all architectures.
-    # The old xxd.cmake patch is no longer needed: upstream reshuffled the tree
-    # and `scripts/xxd.cmake` no longer exists in current llama.cpp.
-    (final: prev: {
-      llama-cpp-rocm =
-        (llama-cpp.packages.x86_64-linux.rocm.override { useWebUi = false; }).overrideAttrs (old: {
-          # Upstream's `webui` node build is broken (ggml-org/llama.cpp#32252:
-          # the @ggml-org/llama-brand npm package ships without the favicon
-          # assets the build requires). We build the server with the UI
-          # disabled (-DLLAMA_BUILD_UI=OFF), so replace the webui derivation
-          # with a no-op to keep it out of the build plan.
-          webui = prev.runCommand "llama-ui-skipped" { } "mkdir -p $out";
-          cmakeFlags =
-            builtins.filter (
-              flag: !(lib.hasPrefix "-DCMAKE_HIP_ARCHITECTURES" flag || lib.hasPrefix "-DLLAMA_BUILD_WEBUI" flag)
-            ) old.cmakeFlags
-            ++ [ "-DCMAKE_HIP_ARCHITECTURES:STRING=gfx1100" ]
-            ++ [ "-DLLAMA_BUILD_UI=OFF" ];
-        });
-    })
-  ];
   nix.settings.experimental-features = [
     "nix-command"
     "flakes"
   ];
-  # `sunoke` is trusted so nix will honour the `extra-substituters` /
-  # `extra-trusted-public-keys` declared by the Simula flake's nixConfig
-  # (simula.cachix.org) and pull prebuilt Simula artifacts instead of
-  # rebuilding the 1GB Haskell project from source.  See SETUP_NOTES.md.
   nix.settings.trusted-users = [
     "root"
     "sunoke"
@@ -132,7 +98,7 @@
   ];
 
   # Ollama with ROCm. The Radeon 860M (gfx1150) is not supported by ROCm, so
-  # we spoof it as gfx1100 (the same override already used for llama.cpp).
+  # we spoof it as gfx1100.
   # Models: huihui_ai/qwen3-abliterated is the uncensored Qwen3 (abliterated);
   # :8b = 5 GB Q4_K_M, :14b = 9 GB (also fits in the 32 GB unified memory).
   services.ollama = {
@@ -283,9 +249,9 @@
   };
   environment.sessionVariables.NIXOS_OZONE_WL = "1";
   environment.sessionVariables.HSA_OVERRIDE_GFX_VERSION = "11.0.0"; # Spoof gfx1105 as gfx1100 for ROCm
-  # waybar removed — the bar is now a quickshell shell at
-  # ~/.config/quickshell/shell.qml (see home.nix: programs.quickshell),
-  # spawned by niri in ~/.config/niri/config.kdl
+  # waybar and mako removed — the bar and notification daemon are now a
+  # quickshell shell at ~/.config/quickshell/shell.qml (see home.nix:
+  # programs.quickshell), spawned by niri in ~/.config/niri/config.kdl
   programs.appimage = {
     enable = true;
     binfmt = true;
@@ -322,7 +288,6 @@
   # You can use https://search.nixos.org/ to find more packages (and options).
   environment.systemPackages = with pkgs; [
     xwayland-satellite # required by niri's built-in Xwayland integration (Steam depends on it)
-    simula.packages.x86_64-linux.simula # Simula VR window manager (Rokid Max 2)
     neovim # Do not forget to add an editor to edit configuration.nix! The Nano editor is also installed by default.
     wezterm
     wget
@@ -346,7 +311,6 @@
     alacritty
     fuzzel
     swaylock
-    mako
     swayidle
     tmux
     swaybg
@@ -386,7 +350,6 @@
     gusb
     gobject-introspection
 
-    pkgs.llama-cpp-rocm
     signal-desktop
 
     # KDE
@@ -458,34 +421,10 @@
   # For more information, see `man configuration.nix` or https://nixos.org/manual/nixos/stable/options#opt-system.stateVersion .
   system.stateVersion = "25.05"; # Did you read the comment?
 
-  # ─── Simula + Rokid Max 2 (USB 04d2:2002) ──────────────────────────────
-  # Simula is a VR window manager that runs on top of Godot + wlroots and
-  # uses Monado for OpenXR.  The Rokid Max 2 is supported via the in-tree
-  # `d_rokid` driver in monado-xv (Simula's monado fork), which treats it
-  # as a Rokid Air / Max class 3DoF HMD at 1920x1200.  3840x1200@90 is
-  # not yet supported upstream — see SETUP_NOTES.md.
-  #
-  # We get the package + its bundled monado from the official
-  # `github:SimulaVR/Simula` flake (binary-cached at simula.cachix.org).
-  # `services.monado.enable` gives us the `xr-hardware` udev rules for
-  # the Rokid's HID interfaces.
-  services.monado.enable = true; # installs xr-hardware udev rules
-  services.monado.package = pkgs.monado; # reuse the system monado
+  # Standalone Monado OpenXR runtime and XR hardware udev rules.
+  services.monado.enable = true;
+  services.monado.package = pkgs.monado;
 
-  # `simula-monado-service` ships as a bash script in current Simula, and
-  # NixOS 26.11's ensure-wrapper-integrity check refuses wrappers whose target
-  # isn't an ELF. The old cap_sys_nice wrapper was a no-op regardless: the
-  # kernel ignores file capabilities on scripts, so dropping it keeps the
-  # exact effective behavior the system had before. If reprojection ever
-  # jitters, re-add real-time scheduling by wrapping simula's pinned
-  # monado-service ELF and patching the Simula launcher to exec it
-  # (separate task; needs a rebuild of the simula package).
-
-  # Rokid-specific: the Max 2 enumerates as 04d2:2002 over USB and as a
-  # DisplayPort alt-mode sink on `card1-DP-*`.  amdgpu direct mode needs
-  # the `non-desktop=1` xrandr property on the Rokid's output connector
-  # before it will drive it.  We set it via a udev rule so it Just Works
-  # when the glasses are plugged in.
   services.udev.extraRules = ''
     # Rokid Air / Max / Max 2: grant the active local user access to the
     # HID interfaces (IMU + mode-switch channels) via uaccess.
@@ -493,22 +432,12 @@
     SUBSYSTEM=="usb", ATTR{idVendor}=="04d2", ATTR{idProduct}=="2001", TAG+="uaccess"
     SUBSYSTEM=="usb", ATTR{idVendor}=="04d2", ATTR{idProduct}=="2006", TAG+="uaccess"
 
-    # Mark the Rokid's DP-alt-mode output as non-desktop (required for
-    # amdgpu direct mode to drive an HMD).  ID_PATH heuristic: any DP
-    # connector on a USB bus is almost always a USB-C alt-mode sink.
-    KERNEL=="card*", SUBSYSTEM=="drm", ENV{ID_PATH}=="*usb*", \
-      RUN+="${pkgs.xrandr}/bin/xrandr --setprop $tempnode non-desktop 1"
-
     # Luckfox Lyra (Rockchip RK3506): allow non-root access for flashing
     # via rkdeveloptool / upgrade_tool (Maskrom/Loader mode VID 2207).
     SUBSYSTEM=="usb", ATTRS{idVendor}=="2207", MODE="0666"
   '';
 
-  # OpenXR runtime hint for plain OpenXR clients (so e.g. `monado-cli`
-  # works without exporting XR_RUNTIME_JSON by hand).  We use the
-  # system-installed monado's runtime manifest, not the Simula bundle's
-  # (the Simula one is internal to `simula-monado-service`).
+  # Select the system Monado runtime for OpenXR clients.
   environment.etc."xdg/openxr/1/active_runtime.json".source =
     "${pkgs.monado}/share/openxr/1/openxr_monado.json";
-  # ─────────────────────────────────────────────────────────────────────────
 }

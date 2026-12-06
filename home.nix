@@ -4,7 +4,6 @@
   kickstart-nixvim,
   nixvim,
   pi,
-  simula,
   tuios,
   voicebox,
   voxtype,
@@ -228,6 +227,7 @@ in
     voiceboxBuildScript
     herdrCore
     herdrApp
+    pkgs.codex
   ];
 
   home.sessionVariables.EDITOR = "nvim";
@@ -256,6 +256,9 @@ in
         max_duration_secs = 180;
         feedback.enabled = true;
       };
+      # The Quickshell bar is the only Voxtype indicator.
+      osd.enabled = false;
+      tray.enabled = false;
       # Do not offer to enable meeting transcription when the daemon starts.
       meeting.offer_enable = false;
       whisper = {
@@ -269,6 +272,7 @@ in
         mode = "type";
         fallback_to_clipboard = true;
         pre_type_delay_ms = 100;
+        notification.on_transcription = false;
       };
       # Explicit profile used by niri, the bar, and (through the local package
       # patch above) Framework-key push-to-talk. An explicit modifier wins.
@@ -329,9 +333,9 @@ in
     source = ./alacritty;
     recursive = true;
   };
-  xdg.configFile."mako/config".source = ./mako/config;
   xdg.configFile."niri/config.kdl".source = ./niri/config.kdl;
   xdg.configFile."quickshell/shell.qml".source = ./quickshell/shell.qml;
+  xdg.configFile."quickshell/Notifications.qml".source = ./quickshell/Notifications.qml;
 
   # Herdr app (see pkgs/herdr-app.nix): custom terminal themes. herdr-app
   # only reads themes/, so store symlinks are fine. Note settings.json and keys.json are
@@ -360,81 +364,4 @@ in
   programs.hyprlock.enable = true;
 
   programs.quickshell.enable = true;
-
-  # ─── Simula (Rokid Max 2 setup) ─────────────────────────────────────────
-  # The default Simula config (`/nix/store/...-simula-0.0.0/opt/simula/config/`)
-  # is copied to ~/.config/Simula/ on first launch by `simula-unwrapped`.
-  # It already has `_backend = "OpenXR"`, so we don't need to override
-  # `config.dhall`.  We do override the monado distortion profile, because
-  # the bundled one is for the Simula One headset, not the Rokid.
-
-  # Rokid Max / Max 2 lens profile for the monado distortion mesh.
-  # Values are placeholders — fine-tune after first launch using
-  # `monado-gui` once it shows up under your glass.
-  home.file.".config/Simula/simula_monado_config.json".text = builtins.toJSON {
-    display_distortion = {
-      left_eye = {
-        half_fov = 0.9;
-        display_size_mm_x = 51.7752;
-        display_size_mm_y = 51.7752;
-        params_red   = { k1 = 0.022474564980657766; k3 = 6.426774232E-6;       k5 = 1.557249471935154E-8; k7 = 3.456308599003131E-11; k9 = -3.9098738307993384E-15; };
-        params_green = { k1 = 0.022474564980657766; k3 = 7.140860258225189E-6; k5 = 1.557249471935154E-8; k7 = 3.456308599003131E-11; k9 = -3.9098738307993384E-15; };
-        params_blue  = { k1 = 0.022474564980657766; k3 = 7.934289176E-6;       k5 = 1.557249471935154E-8; k7 = 3.456308599003131E-11; k9 = -3.9098738307993384E-15; };
-      };
-      right_eye = {
-        half_fov = 0.9;
-        display_size_mm_x = 51.7752;
-        display_size_mm_y = 51.7752;
-        params_red   = { k1 = 0.022474564980657766; k3 = 6.426774232E-6;       k5 = 1.557249471935154E-8; k7 = 3.456308599003131E-11; k9 = -3.9098738307993384E-15; };
-        params_green = { k1 = 0.022474564980657766; k3 = 7.140860258225189E-6; k5 = 1.557249471935154E-8; k7 = 3.456308599003131E-11; k9 = -3.9098738307993384E-15; };
-        params_blue  = { k1 = 0.022474564980657766; k3 = 7.934289176E-6;       k5 = 1.557249471935154E-8; k7 = 3.456308599003131E-11; k9 = -3.9098738307993384E-15; };
-      };
-    };
-  };
-
-  # Convenience launcher: bring up simula-monado-service in the
-  # background, wait for the IPC socket, then exec simula.  The
-  # service wrapper (`security.wrappers.simula-monado-service`) gives
-  # it cap_sys_nice automatically.
-  home.file.".local/bin/simula-launch".source =
-    pkgs.writeShellScript "simula-launch" ''
-      set -euo pipefail
-
-      # Sanity-check the Rokid is plugged in
-      if ! grep -rq '04d2' /sys/bus/usb/devices/*/idVendor 2>/dev/null; then
-        echo "⚠️  Rokid Max 2 (04d2:2002) not detected. Plug it in and try again." >&2
-      fi
-
-      # Ensure the Rokid's DP-alt-mode output is marked non-desktop so
-      # amdgpu direct mode is willing to drive it.
-      for output in $(${pkgs.xrandr}/bin/xrandr --listactivemonitors 2>/dev/null \
-                         | awk '/^ / {print $NF}'); do
-        if ${pkgs.xrandr}/bin/xrandr --prop "$output" 2>/dev/null \
-             | grep -q 'non-desktop'; then
-          ${pkgs.xrandr}/bin/xrandr --output "$output" --set non-desktop 1 || true
-        fi
-      done
-
-      # Start Simula's monado service (uses the setcap wrapper if installed)
-      export SIMULA_CONFIG_PATH="$HOME/.config/Simula/simula_monado_config.json"
-      pkill -f monado-service 2>/dev/null || true
-      rm -f "''${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/monado_comp_ipc" 2>/dev/null || true
-      simula-monado-service >/tmp/simula-monado.log 2>&1 &
-
-      # Wait up to 10s for the IPC socket
-      for _ in $(seq 1 100); do
-        [ -S "''${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/monado_comp_ipc" ] && break
-        sleep 0.1
-      done
-
-      if [ ! -S "''${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/monado_comp_ipc" ]; then
-        echo "❌ simula-monado-service didn't come up. See /tmp/simula-monado.log" >&2
-        exit 1
-      fi
-
-      # Hand off to the actual compositor.  Press Super+Z to release mouse.
-      exec simula
-    '';
-  home.file.".local/bin/simula-launch".executable = true;
-  # ───────────────────────────────────────────────────────────────────────────
 }

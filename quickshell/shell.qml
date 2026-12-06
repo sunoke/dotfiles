@@ -4,11 +4,11 @@
 //   left   ┊ niri workspaces (1–5), memory, temperature
 //   center ┊ clock
 //   right  ┊ Voxtype, volume, battery, backlight, network, bluetooth, tray
+//   popups ┊ notifications (Quickshell notification server, replaces mako)
 //
-// Styling is a port of ~/.config/waybar/style.css (Catppuccin Mocha, Lilex NF):
-// transparent bar, rounded pill modules (12px radius), 1px surface0 border.
-// All icon glyphs are the same unicode codepoints used in the waybar config,
-// so they render identically with Lilex Nerd Font.
+// Cyberpunk neon styling: near-black translucent surfaces, cyan accents,
+// magenta highlights, and subtle neon outlines. Geometry is a port of
+// ~/.config/waybar/style.css; all icons use Lilex Nerd Font.
 //
 // NOTE: all periodic data uses long-lived `sh while`-loop processes emitting
 // one line per tick (like the niri event socket). FileView is avoided because
@@ -21,7 +21,6 @@ import Quickshell.Io
 import Quickshell.Services.SystemTray
 import Quickshell.Services.Pipewire
 import Quickshell.Services.UPower
-import Quickshell.Services.Mpris
 import Quickshell.Bluetooth
 import Quickshell.Networking
 import QtQuick
@@ -35,21 +34,25 @@ Scope {
         objects: [Pipewire.defaultAudioSink, Pipewire.defaultAudioSource]
     }
 
-    // ─── Theme (Catppuccin Mocha) ────────────────────────────────────────────
-    readonly property color cRosewater: "#f5e0dc"
-    readonly property color cPink: "#f5c2e7"
-    readonly property color cMauve: "#cba6f7"
-    readonly property color cRed: "#f38ba8"
-    readonly property color cPeach: "#fab387"
-    readonly property color cGreen: "#a6e3a1"
-    readonly property color cBlue: "#89b4fa"
-    readonly property color cText: "#cdd6f4"
-    readonly property color cSubtext0: "#a6adc8"
-    readonly property color cOverlay0: "#6c7086"
-    readonly property color cSurface0: "#313244"
-    readonly property color cMantle: "#181825"
-    readonly property color cCrust: "#11111b"
-    readonly property color cModuleBg: "#eb181825" // rgba(24, 24, 37, 0.92)
+    // ─── Cyberpunk neon theme ───────────────────────────────────────────────
+    readonly property color cCyan: "#00f0ff"
+    readonly property color cMagenta: "#ff2bd6"
+    readonly property color cViolet: "#b967ff"
+    readonly property color cRed: "#ff3b81"
+    readonly property color cOrange: "#ff9e64"
+    readonly property color cYellow: "#ffe74c"
+    readonly property color cGreen: "#39ff88"
+    readonly property color cBlue: "#4da3ff"
+    readonly property color cText: "#e6f7ff"
+    readonly property color cSubtext0: "#9aaed0"
+    readonly property color cOverlay0: "#62779b"
+    readonly property color cSurface0: "#304a6b"
+    readonly property color cMantle: "#080b14"
+    readonly property color cCrust: "#05070d"
+    readonly property color cCyanBg: "#0b2738"
+    readonly property color cMagentaBg: "#2b1030"
+    readonly property color cHover: "#14364a"
+    readonly property color cModuleBg: "#e610182a" // 90% opaque blue-black
 
     readonly property string fontFamily: "Lilex Nerd Font"
     readonly property int fontSize: 16
@@ -62,10 +65,6 @@ Scope {
     readonly property int pillRadius: 12
     readonly property int wsButtonRadius: 10
     readonly property int pillGap: 8
-    // cap for the media (mpris) pill; longer titles are elided with "…"
-    // (the full title stays readable via the pill's hover tooltip), so one
-    // long video title can't push the right-hand modules out of the bar
-    readonly property int mprisMaxWidth: 480
     // number of always-visible (persistent) workspace dots; backed by
     // `workspace "N"` declarations in the niri config so they always exist
     readonly property int nWorkspaces: 5
@@ -74,8 +73,6 @@ Scope {
     readonly property string wsGlyphActive: String.fromCodePoint(0xf444)
     readonly property string wsGlyphIdle: String.fromCodePoint(0xf4c3)
     readonly property string gVolume: String.fromCodePoint(0xf057e)
-    readonly property string gMic: String.fromCodePoint(0xf036c)
-    readonly property string gMicOff: String.fromCodePoint(0xf036d)
     readonly property string gBrightness: String.fromCodePoint(0xf00df)
     readonly property string gMemory: String.fromCodePoint(0xf4bc)
     readonly property string gTemp: String.fromCodePoint(0xf2c9)
@@ -278,36 +275,41 @@ Scope {
         }
     }
 
-    // ─── Voxtype: native JSON status stream (reconnects if the daemon restarts) ───
-    property string whsprText: gMicOff
-    property string whsprClass: "inactive"
-    property string whsprTip: "Voxtype is not running"
-
-    function updateWhspr(raw) {
-        let o = null
-        try {
-            o = JSON.parse(String(raw ?? ""))
-        } catch (e) {}
-        if (o && typeof o === "object" && o.text !== undefined) {
-            root.whsprClass = String(o["class"] ?? o.alt ?? "inactive")
-            root.whsprText = root.whsprClass === "recording" ? root.gMic : root.whsprClass === "transcribing" ? "…" : root.gMicOff
-            root.whsprTip = String(o.tooltip ?? "")
-        }
-        // parse failure → keep last known state (starts as the fallback)
-    }
+    // ─── Voxtype status (replaces the daemon's floating OSD) ─────────────────
+    readonly property var voxtypeUnavailable: ({
+        text: String.fromCodePoint(0xf036d), alt: "stopped", tooltip: "Voxtype is not running"
+    })
+    property var voxtypeStatus: voxtypeUnavailable
 
     Process {
-        id: whsprPoller
+        id: voxtypeStatusProcess
+        command: ["voxtype", "status", "--follow", "--format", "json", "--icon-theme", "nerd-font"]
+        running: true
         stdout: SplitParser {
-            onRead: data => root.updateWhspr(data)
+            onRead: line => {
+                try {
+                    const status = JSON.parse(line)
+                    if (typeof status?.alt === "string" && typeof status.text === "string")
+                        root.voxtypeStatus = status
+                } catch (e) {}
+            }
         }
+        onExited: {
+            root.voxtypeStatus = root.voxtypeUnavailable
+            voxtypeRetry.start()
+        }
+    }
+
+    Timer {
+        id: voxtypeRetry
+        interval: 2000
+        onTriggered: voxtypeStatusProcess.running = true
     }
 
     // ─── Static poller commands, started once on shell load ──────────────────
     function startStaticPollers() {
         memPoller.exec(["sh", "-c", "while true; do awk '/^MemTotal:/ { t=$2 } /^MemAvailable:/ { a=$2 } END { print t, a }' /proc/meminfo; sleep 30; done"])
         tempPoller.exec(["sh", "-c", "while true; do cat /sys/class/thermal/thermal_zone0/temp 2>/dev/null; sleep 10; done"])
-        whsprPoller.exec(["sh", "-c", "while true; do voxtype status --follow --format json --icon-theme nerd-font; sleep 1; done"])
     }
 
     // ─── Audio (wireplumber equivalent) ──────────────────────────────────────
@@ -327,21 +329,6 @@ Scope {
         if (a)
             a.muted = !a.muted
     }
-
-    // ─── Media / Mpris ───────────────────────────────────────────────────
-    // playing player wins over paused ones; hidden entirely when nothing plays
-    readonly property var mprisPlayer: {
-        const ps = Mpris.players?.values ?? []
-        for (const p of ps)
-            if (p.playbackState === MprisPlaybackState.Playing)
-                return p
-        for (const p of ps)
-            if (p.playbackState !== MprisPlaybackState.Stopped)
-                return p
-        return null
-    }
-    readonly property string mprisGlyph: mprisPlayer?.isPlaying ? String.fromCodePoint(0xf04c) : String.fromCodePoint(0xf04b) // pause / play
-    readonly property string mprisLabel: mprisPlayer ? ((mprisPlayer.trackArtist || mprisPlayer.trackTitle) ? `${mprisPlayer.trackArtist} — ${mprisPlayer.trackTitle}` : mprisPlayer.trackTitle || mprisPlayer.identity) : ""
 
     // ─── time / date helpers ───────────────────────────────────────────────
     function fmtTime(secs) {
@@ -464,6 +451,11 @@ Scope {
         return t
     }
 
+    // ─── Notifications (focused niri output, with a startup fallback) ──────
+    Notifications {
+        focusedOutput: root.wsList.find(w => w.is_focused)?.output ?? ""
+    }
+
     // ─── Bar (one per screen, like waybar) ──────────────────────────────────
     Variants {
         model: Quickshell.screens
@@ -485,6 +477,24 @@ Scope {
         implicitHeight: root.barHeight
         color: "transparent" // bar background is transparent; pills draw their own
         focusable: false
+
+        // Thin cyan → magenta horizon line under the otherwise transparent bar.
+        Rectangle {
+            anchors {
+                left: parent.left
+                right: parent.right
+                bottom: parent.bottom
+            }
+            height: 1
+            gradient: Gradient {
+                orientation: Gradient.Horizontal
+                GradientStop { position: 0.0; color: "transparent" }
+                GradientStop { position: 0.2; color: "#9900f0ff" }
+                GradientStop { position: 0.5; color: "#ccff2bd6" }
+                GradientStop { position: 0.8; color: "#9900f0ff" }
+                GradientStop { position: 1.0; color: "transparent" }
+            }
+        }
 
         // shared hover tooltip
         property Item tipAnchor
@@ -526,7 +536,7 @@ Scope {
                 color: root.cMantle
                 radius: 8
                 border.width: 1
-                border.color: root.cSurface0
+                border.color: root.cCyan
 
                 Text {
                     id: tipText
@@ -594,61 +604,9 @@ Scope {
                         leftMargin: root.pillPadH
                     }
                     text: root.gTemp + "  " + root.tempC + "°C"
-                    color: root.cPeach
+                    color: root.cYellow
                     font.family: root.fontFamily
                     font.pixelSize: root.fontSize
-                }
-            }
-
-            // ── media (mpris, hidden when nothing is playing) ──
-            Pill {
-                id: mprisPill
-                visible: root.mprisPlayer !== null && root.mprisPlayer.playbackState !== MprisPlaybackState.Stopped
-                opacity: root.mprisPlayer?.isPlaying === false ? 0.65 : 1
-                implicitWidth: mprisText.implicitWidth + root.pillPadH * 2
-                Layout.maximumWidth: root.mprisMaxWidth // elide long titles
-
-                Text {
-                    id: mprisText
-                    anchors {
-                        verticalCenter: parent.verticalCenter
-                        left: parent.left
-                        leftMargin: root.pillPadH
-                        right: parent.right
-                        rightMargin: root.pillPadH
-                    }
-                    // caps the pill: with an explicit width, the overflowing
-                    // tail is replaced by an ellipsis instead of drawing past
-                    // the pill background
-                    elide: Text.ElideRight
-                    text: root.mprisGlyph + "  " + root.mprisLabel
-                    color: root.cText
-                    font.family: root.fontFamily
-                    font.pixelSize: root.fontSize
-                }
-
-                MouseArea {
-                    anchors.fill: parent
-                    onClicked: {
-                        const p = root.mprisPlayer
-                        if (p?.canTogglePlaying)
-                            p.togglePlaying()
-                        else if (p?.isPlaying && p?.canPause)
-                            p.pause()
-                        else if (p?.canPlay)
-                            p.play()
-                    }
-                }
-                HoverHandler {
-                    onActiveChanged: {
-                        const p = root.mprisPlayer
-                        if (!active) {
-                            barWin.hideTip()
-                        } else if (p) {
-                            const album = p.trackAlbum ? ` · ${p.trackAlbum}` : ""
-                            barWin.showTip(mprisPill, `${p.trackTitle}\n${p.trackArtist}${album}\n${p.identity}`)
-                        }
-                    }
                 }
             }
 
@@ -672,7 +630,7 @@ Scope {
                         leftMargin: root.pillPadH
                     }
                     text: Qt.formatDateTime(clock.date, "dd.MM.yyyy | HH:mm")
-                    color: root.cRosewater
+                    color: root.cCyan
                     font.family: root.fontFamily
                     font.pixelSize: root.fontSize
                 }
@@ -688,49 +646,30 @@ Scope {
 
             // ══ right ══
 
-            // ── Voxtype (voice dictation status) ──
+            // ── Voxtype ──
             Pill {
-                id: whsprPill
-                implicitWidth: whsprInnerText.implicitWidth + root.pillPadH * 2 + 16
-                opacity: root.whsprClass === "inactive" || root.whsprClass === "idle" ? 0.5 : 1
+                id: voxtypePill
+                readonly property string stateName: root.voxtypeStatus.alt
+                readonly property bool recording: stateName === "recording" || stateName === "streaming"
+                readonly property bool transcribing: stateName === "transcribing"
+                implicitWidth: voxtypeText.implicitWidth + root.pillPadH * 2
 
                 Text {
-                    id: whsprInnerText
-                    anchors {
-                        verticalCenter: parent.verticalCenter
-                        left: parent.left
-                        leftMargin: root.pillPadH + 8
-                    }
-                    text: root.whsprText
-                    // Voxtype/Waybar states: recording→green,
-                    // transcribing→yellow+pulse, error→red, else mauve
-                    color: root.whsprClass === "active" || root.whsprClass === "recording" ? root.cGreen : root.whsprClass === "processing" || root.whsprClass === "transcribing" ? "#f9e2af" : root.whsprClass === "error" ? root.cRed : root.cMauve
+                    id: voxtypeText
+                    anchors.centerIn: parent
+                    text: root.voxtypeStatus.text + (voxtypePill.recording ? "  Recording" : voxtypePill.transcribing ? "  Transcribing" : "")
+                    textFormat: Text.PlainText
+                    color: voxtypePill.recording ? root.cGreen : voxtypePill.transcribing ? root.cYellow : voxtypePill.stateName === "stopped" ? root.cOverlay0 : root.cMagenta
                     font.family: root.fontFamily
                     font.pixelSize: root.fontSize
-
-                    // .processing { animation: pulse 1s infinite }
-                    SequentialAnimation on opacity {
-                        running: root.whsprClass === "processing" || root.whsprClass === "transcribing"
-                        loops: Animation.Infinite
-                        NumberAnimation {
-                            to: 0.4
-                            duration: 500
-                            easing.type: Easing.InOutQuad
-                        }
-                        NumberAnimation {
-                            to: 1
-                            duration: 500
-                            easing.type: Easing.InOutQuad
-                        }
-                    }
                 }
 
                 HoverHandler {
-                    onActiveChanged: active ? barWin.showTip(whsprPill, root.whsprTip) : barWin.hideTip()
+                    onActiveChanged: active ? barWin.showTip(voxtypePill, root.voxtypeStatus.tooltip) : barWin.hideTip()
                 }
-                MouseArea {
-                    anchors.fill: parent
-                    onClicked: Quickshell.execDetached(["voxtype", "record", "toggle", "--profile", "code"])
+
+                TapHandler {
+                    onTapped: Quickshell.execDetached(["voxtype", "record", "toggle", "--profile", "code"])
                 }
             }
 
@@ -940,16 +879,26 @@ Scope {
 
     // ─── Shared module building blocks ───────────────────────────────────────
 
-    // one waybar "module": rounded pill w/ module bg + 1px surface0 border
+    // One bar module: translucent blue-black pill with a restrained neon rim.
     component Pill: Rectangle {
         color: root.cModuleBg
         radius: root.pillRadius
         border.width: 1
         border.color: root.cSurface0
         implicitHeight: root.pillHeight
+
+        Rectangle {
+            anchors.fill: parent
+            anchors.margins: -2
+            radius: root.pillRadius + 2
+            color: "transparent"
+            border.width: 1
+            border.color: "#3300f0ff"
+            z: -1
+        }
     }
 
-    // a niri workspace dot: \uf444 active (blue bg, crust text) / \uf4c3 idle
+    // A niri workspace dot: cyan when active, red when urgent.
     component WsButton: Rectangle {
         readonly property int wsIdx: (index ?? 0) + 1
         readonly property var ws: root.wsList.find(w => w.idx === wsIdx)
@@ -959,7 +908,9 @@ Scope {
         width: wsGlyph.implicitWidth + 20 // padding 0 10
         height: root.pillHeight - 8 // button margin 4
         radius: root.wsButtonRadius
-        color: active ? root.cBlue : (hover.containsMouse ? root.cSurface0 : "transparent")
+        color: active ? root.cCyan : (hover.containsMouse ? root.cCyanBg : "transparent")
+        border.width: active || urgent || hover.containsMouse ? 1 : 0
+        border.color: urgent ? root.cRed : (active ? root.cMagenta : root.cCyan)
 
         Text {
             id: wsGlyph
