@@ -228,6 +228,7 @@ in
     herdrCore
     herdrApp
     pkgs.codex
+    pkgs.zed-editor
   ];
 
   home.sessionVariables.EDITOR = "nvim";
