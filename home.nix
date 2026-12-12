@@ -228,6 +228,7 @@ in
     herdrCore
     herdrApp
     pkgs.codex
+    pkgs.t3code
     pkgs.zed-editor
   ];
 
