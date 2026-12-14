@@ -337,6 +337,7 @@ in
   };
   xdg.configFile."niri/config.kdl".source = ./niri/config.kdl;
   xdg.configFile."quickshell/shell.qml".source = ./quickshell/shell.qml;
+  xdg.configFile."quickshell/ControlCenter.qml".source = ./quickshell/ControlCenter.qml;
   xdg.configFile."quickshell/Notifications.qml".source = ./quickshell/Notifications.qml;
 
   # Herdr app (see pkgs/herdr-app.nix): custom terminal themes. herdr-app

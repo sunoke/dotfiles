@@ -351,7 +351,7 @@ binds {
 
     // Suggested binds for running programs: terminal, app launcher, screen locker.
     Mod+Return hotkey-overlay-title="Open a Terminal: alacritty" { spawn "alacritty"; }
-    Mod+P hotkey-overlay-title="Run an Application: fuzzel" { spawn "fuzzel"; }
+    Mod+P repeat=false hotkey-overlay-title="Run an Application" { spawn-sh "qs ipc call controls launcher || qs -p ~/flake/quickshell ipc call controls launcher || exec fuzzel"; }
     Mod+B hotkey-overlay-title="Open Browser" { spawn "firefox"; }
     Super+Alt+L hotkey-overlay-title="Lock the Screen: swaylock" { spawn "swaylock"; }
 

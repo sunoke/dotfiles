@@ -20,18 +20,18 @@ Scope {
     readonly property int maxVisible: 4
     readonly property int popupTimeoutMs: 5000
 
-    // Cyberpunk neon palette shared conceptually with shell.qml.
-    readonly property color cCyan: "#00f0ff"
-    readonly property color cMagenta: "#ff2bd6"
-    readonly property color cRed: "#ff3b81"
-    readonly property color cText: "#e6f7ff"
-    readonly property color cSubtext: "#9aaed0"
-    readonly property color cOverlay: "#62779b"
-    readonly property color cSurface: "#f210182a"
-    readonly property color cCanvas: "#f2080b14"
-    readonly property color cCriticalSurface: "#f2351328"
-    readonly property color cMagentaBg: "#2b1030"
-    readonly property color cHover: "#14364a"
+    // Catppuccin Mocha palette shared conceptually with shell.qml.
+    readonly property color cBlue: "#89b4fa"
+    readonly property color cMauve: "#cba6f7"
+    readonly property color cRed: "#f38ba8"
+    readonly property color cText: "#cdd6f4"
+    readonly property color cSubtext: "#a6adc8"
+    readonly property color cOverlay: "#7f849c"
+    readonly property color cSurface: "#f21e1e2e"
+    readonly property color cCanvas: "#f2181825"
+    readonly property color cCriticalSurface: "#f2402937"
+    readonly property color cMauveBg: "#352e46"
+    readonly property color cHover: "#45475a"
 
     function showsOn(screen) {
         if (focusedOutput !== "")
@@ -106,13 +106,13 @@ Scope {
                 right: true
             }
 
-            // Keep popups below the bar plus the old 18px outer margin.
+            // Match the inset from the top and right desktop edges.
             margins {
-                top: 56
+                top: 18
                 right: 18
             }
 
-            // Leave room around the cards for their translucent neon rims.
+            // Leave room around the cards for their translucent rims.
             implicitWidth: root.notificationWidth + 8
             implicitHeight: popupColumn.implicitHeight + 8
             color: "transparent"
@@ -162,16 +162,16 @@ Scope {
         radius: 16
         color: urgency === NotificationUrgency.Critical ? root.cCriticalSurface : (urgency === NotificationUrgency.Low ? root.cCanvas : root.cSurface)
         border.width: 1
-        border.color: urgency === NotificationUrgency.Critical ? root.cRed : (urgency === NotificationUrgency.Low ? root.cOverlay : root.cCyan)
+        border.color: urgency === NotificationUrgency.Critical ? root.cRed : (urgency === NotificationUrgency.Low ? root.cOverlay : root.cBlue)
 
-        // A soft, unblurred neon rim that stays cheap to render on Wayland.
+        // A soft, unblurred rim that stays cheap to render on Wayland.
         Rectangle {
             anchors.fill: parent
             anchors.margins: -3
             radius: card.radius + 3
             color: "transparent"
             border.width: 2
-            border.color: card.urgency === NotificationUrgency.Critical ? "#40ff3b81" : "#4000f0ff"
+            border.color: card.urgency === NotificationUrgency.Critical ? "#40f38ba8" : "#4089b4fa"
             z: -1
         }
 
@@ -209,7 +209,7 @@ Scope {
                 Text {
                     Layout.fillWidth: true
                     text: card.notification?.appName || "Notification"
-                    color: root.cMagenta
+                    color: root.cMauve
                     font.family: "Lilex Nerd Font"
                     font.pixelSize: 12
                     elide: Text.ElideRight
@@ -270,7 +270,7 @@ Scope {
                         visible: text !== ""
                         text: card.notification?.body ?? ""
                         color: root.cText
-                        linkColor: root.cCyan
+                        linkColor: root.cBlue
                         font.family: "Lilex Nerd Font"
                         font.pixelSize: 14
                         textFormat: Text.StyledText
@@ -299,9 +299,9 @@ Scope {
                         width: Math.min(actionLabel.implicitWidth + 20, 240)
                         height: 32
                         radius: 8
-                        color: actionMouse.containsMouse ? root.cHover : root.cMagentaBg
+                        color: actionMouse.containsMouse ? root.cHover : root.cMauveBg
                         border.width: 1
-                        border.color: root.cMagenta
+                        border.color: root.cMauve
 
                         Text {
                             id: actionLabel
