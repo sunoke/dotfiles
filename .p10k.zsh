@@ -37,14 +37,14 @@
   # Zsh >= 5.1 is required.
   [[ $ZSH_VERSION == (5.<1->*|<6->.*) ]] || return
 
-  # Prompt colors.
-  local grey='242'
-  local red='#FF5C57'
-  local yellow='#F3F99D'
-  local blue='#57C7FF'
-  local magenta='#FF6AC1'
-  local cyan='#9AEDFE'
-  local white='#F1F1F0'
+  # Catppuccin Mocha
+  local grey='#9399b2'     # Overlay 2
+  local red='#f38ba8'
+  local yellow='#f9e2af'
+  local blue='#89b4fa'
+  local magenta='#cba6f7'  # Mauve
+  local cyan='#94e2d5'     # Teal
+  local white='#cdd6f4'    # Text
 
   # Left prompt segments.
   typeset -g POWERLEVEL9K_LEFT_PROMPT_ELEMENTS=(

@@ -359,6 +359,16 @@ in
     force = true;
   };
 
+  home.file.".pi/agent/themes/catppuccin-mocha.json" = {
+    source = ./pi/catppuccin-mocha.json;
+    force = true;
+  };
+
+  home.file.".t3/userdata/themes/catppuccin-mocha.json" = {
+    source = ./t3/catppuccin-mocha.json;
+    force = true;
+  };
+
   programs.nixvim = {
     enable = true;
     nixpkgs.source = nixvim.inputs.nixpkgs;

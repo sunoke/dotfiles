@@ -123,8 +123,9 @@ output "DP-3" {
 // Find more information on the wiki:
 // https://yalter.github.io/niri/Configuration:-Layout
 layout {
+    background-color "#1E1E2E"
     // Set gaps around windows in logical pixels.
-    gaps 4
+    gaps 10
 
     // When to center a column when changing focus, options are:
     // - "never", default behavior, focusing an off-screen column will keep at the left
@@ -172,16 +173,16 @@ layout {
         // off
 
         // How many logical pixels the ring extends out from the windows.
-        width 3
+        width 2
 
         // Catppuccin Mocha accents.
         active-color "#89B4FA"
 
         // The focus ring only draws around the active window, so the only place
         // where you can see its inactive-color is on other monitors.
-        inactive-color "#585B70"
+        inactive-color "#45475A80"
 
-        active-gradient from="#CBA6F7" to="#89B4FA" angle=45
+        active-gradient from="#CBA6F7" to="#89DCEB" angle=125
     }
 
     // You can also add a border. It's similar to the focus ring, but always visible.
@@ -223,16 +224,16 @@ layout {
         // pixels and match the CSS box-shadow properties.
 
         // Softness controls the shadow blur radius.
-        softness 30
+        softness 22
 
         // Spread expands the shadow.
-        spread 5
+        spread 1
 
         // Offset moves the shadow relative to the window.
         offset x=0 y=5
 
         // You can also change the shadow color and opacity.
-        color "#11111BCC"
+        color "#11111B99"
     }
 
     // Struts shrink the area occupied by windows, similarly to layer-shell panels.
@@ -255,8 +256,11 @@ layout {
 
 // The bar (was waybar): quickshell config lives at ~/.config/quickshell/shell.qml
 spawn-at-startup "quickshell"
+spawn-at-startup "swaybg" "-i" "/home/sunoke/Pictures/Mocha/nature-valley-2.jpg" "-m" "fill"
 
-spawn-at-startup "swaybg" "-i" "/home/sunoke/Pictures/wp8119230-cyberpunk-amoled-4k-wallpapers.jpg" "-m" "fill"
+overview {
+    backdrop-color "#11111B"
+}
 
 // To run a shell command (with variables, pipes, etc.), use spawn-sh-at-startup:
 // spawn-sh-at-startup "qs -c ~/source/qs/MyAwesomeShell"
@@ -329,7 +333,7 @@ window-rule {
 
 // Rounded corners to match the Catppuccin Mocha look.
 window-rule {
-    geometry-corner-radius 8
+    geometry-corner-radius 14
     clip-to-geometry true
     draw-border-with-background false
 }
@@ -522,8 +526,12 @@ binds {
     Mod+Ctrl+8 { move-column-to-workspace 8; }
     Mod+Ctrl+9 { move-column-to-workspace 9; }
 
-    // Alternatively, there are commands to move just a single window:
-    // Mod+Ctrl+1 { move-window-to-workspace 1; }
+    // Move only the focused window and follow it to the workspace.
+    Mod+Shift+1 { move-window-to-workspace 1; }
+    Mod+Shift+2 { move-window-to-workspace 2; }
+    Mod+Shift+3 { move-window-to-workspace 3; }
+    Mod+Shift+4 { move-window-to-workspace 4; }
+    Mod+Shift+5 { move-window-to-workspace 5; }
 
     // Switches focus between the current and the previous workspace.
     // Mod+Tab { focus-workspace-previous; }
