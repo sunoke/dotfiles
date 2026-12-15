@@ -1,5 +1,6 @@
+//@ pragma UseQApplication
 // ─────────────────────────────────────────────────────────────────────────────
-// Niri rail, desktop rim and slide-out dashboard in Catppuccin Mocha.
+// Niri top bar, desktop rim and slide-out dashboard in Catppuccin Mocha.
 //
 // NOTE: all periodic data uses long-lived `sh while`-loop processes emitting
 // one line per tick (like the niri event socket). FileView is avoided because
@@ -47,8 +48,11 @@ Scope {
     readonly property color cPanel: "#ef181825"
     readonly property color cRim: "#70b4befe"
     readonly property int panelRadius: 24
+    readonly property int barHeight: 26
+    readonly property int railWidth: 48
 
     readonly property string fontFamily: "Lilex Nerd Font"
+    readonly property string barTextFamily: "Noto Sans"
     readonly property int fontSize: 20
 
     // number of always-visible (persistent) workspace dots; backed by
@@ -89,7 +93,6 @@ Scope {
 
     property var windowsById: ({})
     property var focusedId: null
-    readonly property var focusedWindow: windowsById[focusedId] ?? null
 
     function onNiriMsg(line) {
         let msg
@@ -148,9 +151,10 @@ Scope {
                 const activated = root.wsList.find(w => w.id === ev.id)
                 if (activated?.output) {
                     root.wsList = root.wsList.map(w => {
-                        if (w.output !== activated.output)
-                            return w
-                        return Object.assign({}, w, { "is_focused": w.id === ev.id })
+                        return Object.assign({}, w, {
+                            is_active: w.output === activated.output ? w.id === ev.id : w.is_active,
+                            is_focused: ev.focused ? w.id === ev.id : w.is_focused
+                        })
                     })
                 }
                 return
@@ -442,6 +446,38 @@ Scope {
         return t
     }
 
+    // T3's local run projection: read aggregate counts only, never prompts.
+    property var t3Counts: null
+    Process {
+        id: t3Probe
+        command: ["python3", "-c", `
+import json, sqlite3
+from pathlib import Path
+path = Path.home() / '.t3/userdata/statev2.sqlite'
+try:
+    db = sqlite3.connect(path.as_uri() + '?mode=ro', uri=True, timeout=0.2)
+    counts = dict(db.execute('''
+        SELECT status, count(*) FROM orchestration_v2_projection_runs
+        WHERE status IN ('running', 'queued', 'preparing')
+           OR date(completed_at, 'localtime') = date('now', 'localtime')
+        GROUP BY status
+    '''))
+    print(json.dumps(counts))
+except sqlite3.Error:
+    print('null')
+`]
+        stdout: StdioCollector {
+            onStreamFinished: root.t3Counts = JSON.parse(text.trim() || "null")
+        }
+    }
+    Timer {
+        interval: 15000
+        running: true
+        triggeredOnStart: true
+        repeat: true
+        onTriggered: t3Probe.running = true
+    }
+
     signal toggleControls(string output, bool launcher)
     readonly property string focusedOutput: wsList.find(w => w.is_focused)?.output ?? Quickshell.screens[0]?.name ?? ""
     IpcHandler {
@@ -456,6 +492,7 @@ Scope {
 
     // ─── Notifications (focused niri output, with a startup fallback) ──────
     Notifications {
+        barHeight: root.barHeight
         focusedOutput: root.wsList.find(w => w.is_focused)?.output ?? ""
     }
 
@@ -467,22 +504,82 @@ Scope {
 
     component Bar: PanelWindow {
         id: barWin
-        // Keep the bar above fullscreen windows as well as tiled ones.
+        color: root.cMantle
+        focusable: false
         WlrLayershell.layer: WlrLayer.Overlay
+        Scope {
+            id: edge
+            readonly property bool vertical: tipAnchor?.QsWindow.window === rail
+            readonly property var host: vertical ? rail : barWin
+
+            property Item tipAnchor
+            property string tipLabel
+            function showTip(item, txt) {
+                edge.tipAnchor = item
+                edge.tipLabel = txt
+                tip.visible = txt.length > 0
+            }
+            function hideTip() {
+                tip.visible = false
+            }
+
+            PopupWindow {
+                id: tip
+                color: "transparent"
+                implicitWidth: Math.min(420, tipText.implicitWidth + 20)
+                implicitHeight: tipText.implicitHeight + 14
+                visible: false
+                grabFocus: false
+
+                anchor {
+                    item: edge.tipAnchor
+                    edges: edge.vertical ? Edges.Right : Edges.Bottom
+                    gravity: edge.vertical ? Edges.Right : Edges.Bottom
+                    adjustment: PopupAdjustment.Flip
+                    margins {
+                        top: 6
+                        bottom: 6
+                        left: 6
+                        right: 6
+                    }
+                    window: edge.host
+                }
+
+                Rectangle {
+                    id: tipBox
+                    anchors.fill: parent
+                    color: root.cMantle
+                    radius: 8
+                    border.width: 1
+                    border.color: root.cBlue
+
+                    Text {
+                        id: tipText
+                        anchors.centerIn: parent
+                        width: parent.width - 20
+                        elide: Text.ElideRight
+                        textFormat: Text.PlainText
+                        text: edge.tipLabel
+                        color: root.cText
+                        font.family: root.fontFamily
+                        font.pixelSize: 13
+                    }
+                }
+            }
+        }
 
         // injected by Variants (ShellScreen)
         property var modelData
         screen: modelData
 
-        anchors { top: true; bottom: true; left: true }
-        implicitWidth: 48
-        color: root.cMantle
-        focusable: false
+        anchors { top: true; left: true; right: true }
+        implicitHeight: root.barHeight
 
-        // The dashboard draws the desktop rim and its expanding left edge.
+        // The dashboard draws the desktop rim and its expanding top edge.
         ControlCenter {
             id: controls
-            margins.left: barWin.width
+            margins.top: barWin.height
+            margins.left: root.railWidth
             shell: root
             screen: barWin.screen
             Connections {
@@ -496,81 +593,192 @@ Scope {
             }
         }
 
-        // shared hover tooltip
-        property Item tipAnchor
-        property string tipLabel
-        function showTip(item, txt) {
-            barWin.tipAnchor = item
-            barWin.tipLabel = txt
-            tip.visible = txt.length > 0
-        }
-        function hideTip() {
-            tip.visible = false
-        }
+        PanelWindow {
+            id: rail
+            color: root.cMantle
+            focusable: false
+            WlrLayershell.layer: WlrLayer.Overlay
+            screen: barWin.screen
+            anchors { top: true; bottom: true; left: true }
+            implicitWidth: root.railWidth
+            WlrLayershell.namespace: "window-rail"
 
-        PopupWindow {
-            id: tip
-            color: "transparent"
-            implicitWidth: tipText.implicitWidth + 20
-            implicitHeight: tipText.implicitHeight + 14
-            visible: false
-            grabFocus: false
-
-            anchor {
-                item: barWin.tipAnchor
-                edges: Edges.Right
-                gravity: Edges.Right
-                adjustment: PopupAdjustment.Flip
-                margins {
-                    top: 6
-                    bottom: 6
-                    left: 6
-                    right: 6
-                }
-                window: barWin
-            }
-
-            Rectangle {
-                id: tipBox
+            ColumnLayout {
                 anchors.fill: parent
-                color: root.cMantle
-                radius: 8
-                border.width: 1
-                border.color: root.cBlue
+                anchors.bottomMargin: 6
+                spacing: 3
 
-                Text {
-                    id: tipText
-                    anchors.centerIn: parent
-                    text: barWin.tipLabel
-                    color: root.cText
-                    font.family: root.fontFamily
-                    font.pixelSize: 13
+                Item {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+
+                    ListView {
+                        width: parent.width
+                        height: Math.min(parent.height, Math.max(0, count * (root.railWidth - 4 + spacing) - spacing))
+                        // Center on the rail, shifting up only to clear the bottom controls.
+                        y: Math.min(parent.height - height, (rail.height - height) / 2)
+                        clip: true
+                        spacing: 2
+                        model: {
+                            const workspace = root.wsList.find(w => w.output === barWin.screen.name && w.is_active)
+                            return workspace ? Object.values(root.windowsById).filter(w =>
+                                w.workspace_id === workspace.id) : []
+                        }
+                        delegate: Rectangle {
+                            id: task
+                            required property var modelData
+                            readonly property bool focused: modelData.id === root.focusedId
+                            readonly property var app: modelData.app_id
+                                ? DesktopEntries.heuristicLookup(modelData.app_id) : null
+                            width: root.railWidth - 4
+                            x: 2
+                            height: width
+                            radius: 11
+                            color: focused ? root.cMauveBg : taskHover.hovered ? root.cSurface0 : "transparent"
+                            Behavior on color { ColorAnimation { duration: 140 } }
+                            Rectangle {
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: 3
+                                height: 15
+                                radius: 2
+                                visible: task.focused || task.modelData.is_urgent
+                                color: task.modelData.is_urgent ? root.cRed : root.cLavender
+                            }
+                            Image {
+                                id: taskIcon
+                                anchors.centerIn: parent
+                                width: 28
+                                height: 28
+                                sourceSize.width: width
+                                sourceSize.height: height
+                                fillMode: Image.PreserveAspectFit
+                                source: task.app?.icon ? Quickshell.iconPath(task.app.icon) : ""
+                            }
+                            Text {
+                                anchors.centerIn: parent
+                                visible: taskIcon.status !== Image.Ready
+                                text: (task.modelData.app_id || task.modelData.title || "?").split(".").pop().charAt(0).toUpperCase()
+                                font.family: root.fontFamily
+                                color: root.cLavender
+                            }
+                            HoverHandler {
+                                id: taskHover
+                                onHoveredChanged: hovered ? edge.showTip(task, task.modelData.title || task.modelData.app_id || "") : edge.hideTip()
+                            }
+                            TapHandler {
+                                onTapped: {
+                                    edge.hideTip()
+                                    Quickshell.execDetached(["niri", "msg", "action", "focus-window", "--id", String(task.modelData.id)])
+                                }
+                            }
+                        }
+                    }
+                }
+                // Keep the system tray at the foot of the rail, separate from tasks.
+                Flickable {
+                    visible: trayColumn.implicitHeight > 0
+                    Layout.fillWidth: true
+                    implicitHeight: Math.min(trayColumn.implicitHeight + 12, rail.height * 0.25)
+                    contentHeight: trayColumn.implicitHeight + 12
+                    clip: true
+                    boundsBehavior: Flickable.StopAtBounds
+                    Column {
+                        id: trayColumn
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        y: 6
+                        spacing: 14
+
+                        Repeater {
+                            model: SystemTray.items
+                            Image {
+                                id: trayIcon
+                                property var trayItem: modelData
+                                source: trayItem?.icon ?? ""
+                                width: 24
+                                height: 24
+                                sourceSize.width: width
+                                sourceSize.height: height
+                                fillMode: Image.PreserveAspectFit
+
+                                MouseArea {
+                                    anchors.fill: parent
+                                    acceptedButtons: Qt.LeftButton | Qt.RightButton
+                                    onClicked: mouse => {
+                                        if (mouse.button === Qt.RightButton || trayItem.onlyMenu) {
+                                            if (trayItem.hasMenu)
+                                                trayMenu.open()
+                                        } else {
+                                            trayItem.activate()
+                                        }
+                                    }
+                                }
+
+                                HoverHandler {
+                                    onHoveredChanged: hovered ? edge.showTip(trayIcon, root.trayTip(trayItem)) : edge.hideTip()
+                                }
+
+                                QsMenuAnchor {
+                                    id: trayMenu
+                                    menu: trayItem?.hasMenu ? trayItem.menu : null
+                                    anchor {
+                                        window: rail
+                                        item: trayIcon
+                                        edges: Edges.Right
+                                        gravity: Edges.Right
+                                        adjustment: PopupAdjustment.Flip | PopupAdjustment.Slide
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // ── bluetooth ──
+                Pill {
+                    id: btPill
+                    implicitHeight: 30
+                    visible: root.btInfo.connected.length > 0
+                    Text {
+                        id: btText
+                        anchors.centerIn: parent
+                        text: root.btGlyph
+                        color: root.btColor
+                        font.family: root.fontFamily
+                        font.pixelSize: root.fontSize
+                    }
+                    HoverHandler {
+                        onHoveredChanged: hovered ? edge.showTip(btPill, root.btTip()) : edge.hideTip()
+                    }
                 }
             }
         }
 
-        ColumnLayout {
+        RowLayout {
             anchors.fill: parent
-            anchors.topMargin: 10
-            anchors.bottomMargin: 10
+            anchors.leftMargin: 0
+            anchors.rightMargin: 8
             spacing: 4
 
-            Pill {
-                color: root.cMauveBg
+            Item {
+                implicitWidth: root.railWidth
+                Layout.fillHeight: true
+                Layout.rightMargin: 8
                 Text {
                     anchors.centerIn: parent
+                    anchors.verticalCenterOffset: 2
                     text: ""
                     color: root.cLavender
                     font.family: root.fontFamily
-                    font.pixelSize: 20
+                    font.pixelSize: 22
                 }
                 TapHandler { onTapped: controls.toggle() }
             }
             Pill {
-                implicitHeight: wsColumn.implicitHeight + 8
+                id: workspaces
+                implicitWidth: wsRow.implicitWidth + 12
                 color: root.cSurface0
-                Column {
-                    id: wsColumn
+                Row {
+                    id: wsRow
                     anchors.centerIn: parent
                     Repeater {
                         model: root.nWorkspaces
@@ -580,49 +788,58 @@ Scope {
             }
 
             Item {
+                // Keep the clock centered while space permits.
                 Layout.fillHeight: true
                 Layout.fillWidth: true
-                Layout.preferredHeight: Math.max(0, parent.height / 2 - wsColumn.height - 90)
-                Layout.maximumHeight: Layout.preferredHeight
-                Text {
-                    id: windowTitle
-                    anchors.centerIn: parent
-                    rotation: -90
-                    width: Math.max(0, parent.height - 24)
-                    visible: width > 48 && root.wsList.some(w =>
-                        w.output === barWin.screen.name && w.id === root.focusedWindow?.workspace_id)
-                    text: root.focusedWindow?.title || root.focusedWindow?.app_id || ""
-                    textFormat: Text.PlainText
-                    horizontalAlignment: Text.AlignHCenter
-                    elide: Text.ElideRight
-                    color: root.cSubtext0
-                    font.family: root.fontFamily
-                    font.pixelSize: 13
-                }
+                Layout.preferredWidth: Math.max(0, (parent.width - clockPill.implicitWidth) / 2
+                    - workspaces.x - workspaces.width - 2 * parent.spacing)
+                Layout.maximumWidth: Layout.preferredWidth
             }
 
             Pill {
                 id: clockPill
-                implicitHeight: 62
-                color: clockHover.hovered ? root.cHover : root.cMauveBg
+                implicitWidth: 84
+                color: "transparent"
                 SystemClock { id: clock; precision: SystemClock.Minutes }
                 Text {
                     anchors.centerIn: parent
                     horizontalAlignment: Text.AlignHCenter
-                    text: Qt.formatTime(clock.date, "HH\nmm")
+                    text: Qt.formatTime(clock.date, "HH:mm")
                     color: root.cLavender
-                    font.family: root.fontFamily
-                    font.pixelSize: 17
-                    font.bold: true
+                    font.family: root.barTextFamily
+                    font.pixelSize: 16
+                    font.weight: Font.DemiBold
+                    font.features: ({ "tnum": 1 })
                 }
-                TapHandler { onTapped: { barWin.hideTip(); controls.toggle() } }
+                TapHandler { onTapped: { edge.hideTip(); controls.toggle() } }
                 HoverHandler {
                     id: clockHover
-                    onHoveredChanged: hovered ? barWin.showTip(clockPill, Qt.formatDate(clock.date, "dddd, d MMMM yyyy")) : barWin.hideTip()
+                    onHoveredChanged: hovered ? edge.showTip(clockPill, Qt.formatDate(clock.date, "dddd, d MMMM yyyy")) : edge.hideTip()
                 }
             }
 
-            Item { Layout.fillHeight: true }
+            Item { Layout.fillWidth: true; Layout.preferredWidth: 0 }
+
+            Pill {
+                id: t3Pill
+                readonly property var counts: root.t3Counts ?? ({})
+                readonly property int active: (counts.running ?? 0) + (counts.preparing ?? 0)
+                readonly property string info: `T3 · All local projects\nToday: ${counts.completed ?? 0} completed · ${counts.failed ?? 0} failed\nNow: ${active} active · ${counts.queued ?? 0} queued`
+                visible: root.t3Counts !== null
+                implicitWidth: t3Text.implicitWidth + 16
+                onInfoChanged: if (edge.tipAnchor === t3Pill) edge.tipLabel = info
+                Text {
+                    id: t3Text
+                    anchors.centerIn: parent
+                    text: `T3  ✓ ${t3Pill.counts.completed ?? 0}` + (t3Pill.active ? `  ● ${t3Pill.active}` : "")
+                    color: t3Pill.active ? root.cLavender : root.cSubtext0
+                    font.family: root.fontFamily
+                    font.pixelSize: 13
+                }
+                HoverHandler {
+                    onHoveredChanged: hovered ? edge.showTip(t3Pill, t3Pill.info) : edge.hideTip()
+                }
+            }
 
             // ── Voxtype ──
             Pill {
@@ -642,7 +859,7 @@ Scope {
                 }
 
                 HoverHandler {
-                    onActiveChanged: active ? barWin.showTip(voxtypePill, root.voxtypeStatus.tooltip) : barWin.hideTip()
+                    onActiveChanged: active ? edge.showTip(voxtypePill, root.voxtypeStatus.tooltip) : edge.hideTip()
                 }
 
                 TapHandler {
@@ -655,7 +872,7 @@ Scope {
                 id: volPill
                 visible: !!root.sink?.audio
                 readonly property string info: root.sinkName + (root.sink?.audio?.muted ? " · Muted" : " · " + root.volPct + "%")
-                onInfoChanged: if (barWin.tipAnchor === volPill) barWin.tipLabel = info
+                onInfoChanged: if (edge.tipAnchor === volPill) edge.tipLabel = info
                 Text {
                     id: volText
                     anchors.centerIn: parent
@@ -679,7 +896,23 @@ Scope {
                     }
                 }
                 HoverHandler {
-                    onActiveChanged: active ? barWin.showTip(volPill, volPill.info) : barWin.hideTip()
+                    onHoveredChanged: hovered ? edge.showTip(volPill, volPill.info) : edge.hideTip()
+                }
+            }
+
+            // ── network ──
+            Pill {
+                id: netPill
+                Text {
+                    id: netText
+                    anchors.centerIn: parent
+                    text: root.netGlyph
+                    color: root.netColor
+                    font.family: root.fontFamily
+                    font.pixelSize: root.fontSize
+                }
+                HoverHandler {
+                    onHoveredChanged: hovered ? edge.showTip(netPill, root.netTip) : edge.hideTip()
                 }
             }
 
@@ -699,12 +932,12 @@ Scope {
                 HoverHandler {
                     onActiveChanged: {
                         if (!active) {
-                            barWin.hideTip()
+                            edge.hideTip()
                             return
                         }
                         const b = root.batDevice
                         if (!b) {
-                            barWin.hideTip()
+                            edge.hideTip()
                             return
                         }
                         let t = root.batPct + "%"
@@ -714,106 +947,11 @@ Scope {
                             t += ` · ${root.fmtTime(b.timeToEmpty)} left`
                         else if (b.state === UPowerDeviceState.FullyCharged)
                             t += " · charged"
-                        barWin.showTip(batPill, t)
+                        edge.showTip(batPill, t)
                     }
                 }
             }
 
-            // ── network ──
-            Pill {
-                id: netPill
-                Text {
-                    id: netText
-                    anchors.centerIn: parent
-                    text: root.netGlyph
-                    color: root.netColor
-                    font.family: root.fontFamily
-                    font.pixelSize: root.fontSize
-                }
-                HoverHandler {
-                    onActiveChanged: active ? barWin.showTip(netPill, root.netTip) : barWin.hideTip()
-                }
-            }
-
-            // ── bluetooth ──
-            Pill {
-                id: btPill
-                visible: root.btInfo.connected.length > 0
-                Text {
-                    id: btText
-                    anchors.centerIn: parent
-                    text: root.btGlyph
-                    color: root.btColor
-                    font.family: root.fontFamily
-                    font.pixelSize: root.fontSize
-                }
-                HoverHandler {
-                    onActiveChanged: active ? barWin.showTip(btPill, root.btTip()) : barWin.hideTip()
-                }
-            }
-
-            // ── tray (16px icons, 16px spacing, waybar default clicks) ──
-            // hidden entirely when there are no tray items (as waybar does)
-            Pill {
-                visible: (SystemTray.items?.values ?? []).length > 0
-
-                implicitHeight: Math.min(trayRow.implicitHeight + 12, barWin.height * 0.22)
-                Flickable {
-                    anchors.fill: parent
-                    clip: true
-                    contentHeight: trayRow.implicitHeight + 12
-                    boundsBehavior: Flickable.StopAtBounds
-                    Column {
-                    id: trayRow
-                    x: (parent.width - width) / 2
-                    y: 6
-                    spacing: 14
-
-                    Repeater {
-                        model: SystemTray.items
-                        Image {
-                            id: trayIcon
-                            property var trayItem: modelData
-                            source: trayItem?.icon ?? ""
-                            sourceSize {
-                                width: 16
-                                height: 16
-                            }
-                            fillMode: Image.PreserveAspectFit
-
-                            MouseArea {
-                                anchors.fill: parent
-                                acceptedButtons: Qt.LeftButton | Qt.RightButton
-                                onClicked: mouse => {
-                                    if (mouse.button === Qt.RightButton || trayItem.onlyMenu) {
-                                        if (trayItem.hasMenu)
-                                            trayMenu.open()
-                                    } else {
-                                        trayItem.activate()
-                                    }
-                                }
-                            }
-
-                            HoverHandler {
-                                onActiveChanged: root.trayTip(trayItem) === "" ? undefined : (active ? barWin.showTip(trayIcon, root.trayTip(trayItem)) : barWin.hideTip())
-                            }
-
-                            QsMenuAnchor {
-                                id: trayMenu
-                                menu: trayItem?.hasMenu ? trayItem.menu : null
-                                anchor {
-                                    window: barWin
-                                    item: trayIcon
-                                    edges: Edges.Right
-                                    gravity: Edges.Right
-                                    adjustment: PopupAdjustment.Flip | PopupAdjustment.Slide
-                                }
-                            }
-                        }
-                    }
-                    }
-                }
-            }
 
         }
     }
@@ -821,9 +959,9 @@ Scope {
     // ─── Shared module building blocks ───────────────────────────────────────
 
     component Pill: Rectangle {
-        Layout.alignment: Qt.AlignHCenter
+        Layout.alignment: Qt.AlignVCenter
         implicitWidth: 36
-        implicitHeight: 32
+        implicitHeight: 24
         radius: height / 2
         color: pillHover.hovered ? root.cSurface0 : "transparent"
         HoverHandler { id: pillHover }
@@ -839,17 +977,17 @@ Scope {
         readonly property bool occupied: ws?.active_window_id != null
 
         width: 30
-        height: 26
+        height: 24
         color: "transparent"
 
         Rectangle {
             anchors.centerIn: parent
-            height: parent.active ? 22 : hover.containsMouse ? 14 : width
-            width: parent.occupied || parent.active || parent.urgent ? 9 : 6
+            width: parent.active ? 24 : hover.containsMouse ? 14 : height
+            height: parent.occupied || parent.active || parent.urgent ? 9 : 6
             radius: height / 2
             color: parent.urgent ? root.cRed : parent.active ? root.cLavender
                 : hover.containsMouse ? root.cText : parent.occupied ? root.cBlue : root.cOverlay0
-            Behavior on height { NumberAnimation { duration: 170; easing.type: Easing.OutCubic } }
+            Behavior on width { NumberAnimation { duration: 170; easing.type: Easing.OutCubic } }
             Behavior on color { ColorAnimation { duration: 130 } }
         }
 

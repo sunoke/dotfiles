@@ -166,10 +166,10 @@ PanelWindow {
         anchors.fill: parent
         preferredRendererType: Shape.CurveRenderer
         readonly property real inset: 5
-        readonly property real reach: (card.width - 20) * panel.reveal
+        readonly property real reach: card.height * panel.reveal
         readonly property real corner: Math.min(panel.s.panelRadius, width / 4, height / 4)
         readonly property real shoulder: Math.max(0, Math.min(corner, reach / 2,
-            card.y - inset - corner, card.height / 2))
+            card.x - inset - corner, card.width / 2))
 
         ShapePath {
             fillRule: ShapePath.OddEvenFill
@@ -181,16 +181,17 @@ PanelWindow {
                     const w = frame.width, h = frame.height
                     const a = frame.inset, b = w - a, c = h - a
                     const r = frame.corner, s = frame.shoulder
-                    const x = a + frame.reach, y = card.y, z = y + card.height
+                    const x = card.x, z = x + card.width, y = a + frame.reach
                     // Keep the outside stroke beyond the surface bounds.
                     return `M -2 -2 H ${w+2} V ${h+2} H -2 Z
-                        M ${a+r} ${a} H ${b-r} Q ${b} ${a} ${b} ${a+r}
+                        M ${a+r} ${a}
+                        H ${x-s} Q ${x} ${a} ${x} ${a+s}
+                        V ${y-s} Q ${x} ${y} ${x+s} ${y}
+                        H ${z-s} Q ${z} ${y} ${z} ${y-s}
+                        V ${a+s} Q ${z} ${a} ${z+s} ${a}
+                        H ${b-r} Q ${b} ${a} ${b} ${a+r}
                         V ${c-r} Q ${b} ${c} ${b-r} ${c}
                         H ${a+r} Q ${a} ${c} ${a} ${c-r}
-                        V ${z+s} Q ${a} ${z} ${a+s} ${z}
-                        H ${x-s} Q ${x} ${z} ${x} ${z-s}
-                        V ${y+s} Q ${x} ${y} ${x-s} ${y}
-                        H ${a+s} Q ${a} ${y} ${a} ${y-s}
                         V ${a+r} Q ${a} ${a} ${a+r} ${a} Z`
                 }
             }
@@ -206,12 +207,12 @@ PanelWindow {
     }
     Item {
         id: card
-        anchors.verticalCenter: parent.verticalCenter
-        x: frame.inset + frame.reach - width
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: frame.inset + frame.reach - height
         visible: panel.opened || panel.reveal > 0
         opacity: panel.reveal
         readonly property bool wide: parent.width >= 730
-        width: Math.min(panel.launching ? 440 : wide ? 660 : 354, parent.width - 20)
+        width: Math.min(panel.launching ? 440 : wide ? 660 : 354, parent.width - 64)
         height: panel.launching ? Math.min(496, parent.height - 110)
             : Math.max(content.implicitHeight, wide ? calendar.implicitHeight : 0) + 52
         MouseArea { anchors.fill: parent }
@@ -219,7 +220,7 @@ PanelWindow {
             visible: panel.launching
             anchors.fill: parent
             anchors.margins: 22
-            anchors.leftMargin: 36
+            anchors.topMargin: 24
             spacing: 12
 
             Rectangle {
@@ -377,7 +378,7 @@ PanelWindow {
         Column {
             id: calendar
             visible: !panel.launching && card.wide
-            x: 34
+            x: 22
             y: 26
             spacing: 10
             readonly property date first: new Date(clock.date.getFullYear(), clock.date.getMonth(), 1)
@@ -420,7 +421,7 @@ PanelWindow {
             anchors.margins: 18
             anchors.topMargin: 26
             anchors.bottomMargin: 26
-            anchors.leftMargin: card.wide ? 324 : 34
+            anchors.leftMargin: card.wide ? 324 : 18
             spacing: 12
             SystemClock { id: clock; precision: SystemClock.Minutes }
             Item {
@@ -435,9 +436,9 @@ PanelWindow {
                 Label { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; text: "×"; font.pixelSize: 22 }
                 MouseArea {
                     anchors.fill: parent
-                    property real startX
-                    onPressed: event => startX = event.x
-                    onReleased: event => { if (event.x < startX - 24 || event.x > width - 32) panel.opened = false }
+                    property real startY
+                    onPressed: event => startY = event.y
+                    onReleased: event => { if (event.y < startY - 24 || event.x > width - 32) panel.opened = false }
                 }
             }
             Detail { title: panel.s.netEth ? "Ethernet" : "Wi-Fi"; value: panel.s.netTip }

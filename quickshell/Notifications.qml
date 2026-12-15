@@ -9,11 +9,14 @@ import Quickshell.Services.Notifications
 import QtQml.Models
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Shapes
+import Quickshell.Wayland
 
 Scope {
     id: root
 
     // Focused niri output name, supplied by shell.qml. Empty during startup.
+    required property int barHeight
     property string focusedOutput: ""
 
     readonly property int notificationWidth: 380
@@ -26,10 +29,10 @@ Scope {
     readonly property color cRed: "#f38ba8"
     readonly property color cText: "#cdd6f4"
     readonly property color cSubtext: "#a6adc8"
-    readonly property color cOverlay: "#7f849c"
-    readonly property color cSurface: "#f21e1e2e"
-    readonly property color cCanvas: "#f2181825"
-    readonly property color cCriticalSurface: "#f2402937"
+    readonly property color cMantle: "#181825"
+    readonly property color cRim: "#70b4befe"
+    readonly property color cSurface: "#313244"
+    readonly property color cCriticalSurface: "#402937"
     readonly property color cMauveBg: "#352e46"
     readonly property color cHover: "#45475a"
 
@@ -106,28 +109,46 @@ Scope {
                 right: true
             }
 
-            // Match the inset from the top and right desktop edges.
-            margins {
-                top: 18
-                right: 18
-            }
-
-            // Leave room around the cards for their translucent rims.
-            implicitWidth: root.notificationWidth + 8
-            implicitHeight: popupColumn.implicitHeight + 8
+            // Continue the desktop outline into a single top-right drawer.
+            margins { top: root.barHeight; right: 36 }
+            WlrLayershell.layer: WlrLayer.Overlay
+            WlrLayershell.namespace: "notification-drawer"
+            exclusionMode: ExclusionMode.Ignore
+            implicitWidth: root.notificationWidth + 76
+            implicitHeight: popupColumn.implicitHeight + 34
             color: "transparent"
             focusable: false
-            exclusionMode: ExclusionMode.Ignore
+            property real reveal: visible ? 1 : 0
+            Behavior on reveal { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+
+            Shape {
+                anchors.fill: parent
+                preferredRendererType: Shape.CurveRenderer
+                ShapePath {
+                    fillColor: root.cMantle
+                    strokeColor: root.cRim
+                    strokeWidth: 1
+                    PathSvg {
+                        path: {
+                            const w = popupWindow.width
+                            const y = 5 + (popupWindow.height - 6) * popupWindow.reveal
+                            const r = Math.min(24, (y - 5) / 2)
+                            return `M -1 -2 V 5 H ${24-r} Q 24 5 24 ${5+r}
+                                V ${y-r} Q 24 ${y} ${24+r} ${y}
+                                H ${w-24-r} Q ${w-24} ${y} ${w-24} ${y-r}
+                                V ${5+r} Q ${w-24} 5 ${w-24+r} 5 H ${w+1} V -2 Z`
+                        }
+                    }
+                }
+            }
 
             Column {
                 id: popupColumn
                 width: root.notificationWidth
-                anchors {
-                    top: parent.top
-                    topMargin: 4
-                    horizontalCenter: parent.horizontalCenter
-                }
-                spacing: 12
+                anchors.horizontalCenter: parent.horizontalCenter
+                y: 18 - (popupWindow.height - 6) * (1 - popupWindow.reveal)
+                opacity: popupWindow.reveal
+                spacing: 8
 
                 Repeater {
                     model: server.trackedNotifications
@@ -160,20 +181,9 @@ Scope {
 
         implicitHeight: content.implicitHeight + 28
         radius: 16
-        color: urgency === NotificationUrgency.Critical ? root.cCriticalSurface : (urgency === NotificationUrgency.Low ? root.cCanvas : root.cSurface)
-        border.width: 1
-        border.color: urgency === NotificationUrgency.Critical ? root.cRed : (urgency === NotificationUrgency.Low ? root.cOverlay : root.cBlue)
-
-        // A soft, unblurred rim that stays cheap to render on Wayland.
-        Rectangle {
-            anchors.fill: parent
-            anchors.margins: -3
-            radius: card.radius + 3
-            color: "transparent"
-            border.width: 2
-            border.color: card.urgency === NotificationUrgency.Critical ? "#40f38ba8" : "#4089b4fa"
-            z: -1
-        }
+        color: urgency === NotificationUrgency.Critical ? root.cCriticalSurface
+            : cardMouse.containsMouse ? root.cSurface : root.cMauveBg
+        Behavior on color { ColorAnimation { duration: 120 } }
 
         // This is declared before the content so action and close buttons take
         // precedence over clicks on the card itself.
@@ -209,7 +219,8 @@ Scope {
                 Text {
                     Layout.fillWidth: true
                     text: card.notification?.appName || "Notification"
-                    color: root.cMauve
+                    color: card.urgency === NotificationUrgency.Critical ? root.cRed : root.cMauve
+                    font.bold: true
                     font.family: "Lilex Nerd Font"
                     font.pixelSize: 12
                     elide: Text.ElideRight
@@ -300,8 +311,7 @@ Scope {
                         height: 32
                         radius: 8
                         color: actionMouse.containsMouse ? root.cHover : root.cMauveBg
-                        border.width: 1
-                        border.color: root.cMauve
+                        border.width: 0
 
                         Text {
                             id: actionLabel
