@@ -123,7 +123,7 @@ output "DP-3" {
 // Find more information on the wiki:
 // https://yalter.github.io/niri/Configuration:-Layout
 layout {
-    background-color "#1E1E2E"
+    background-color "#2d353b"
     // Set gaps around windows in logical pixels.
     gaps 10
 
@@ -175,14 +175,14 @@ layout {
         // How many logical pixels the ring extends out from the windows.
         width 2
 
-        // Catppuccin Mocha accents.
-        active-color "#89B4FA"
+        // Everforest Dark Medium accents.
+        active-color "#7fbbb3"
 
         // The focus ring only draws around the active window, so the only place
         // where you can see its inactive-color is on other monitors.
-        inactive-color "#45475A80"
+        inactive-color "#47525880"
 
-        active-gradient from="#CBA6F7" to="#89DCEB" angle=125
+        active-gradient from="#a7c080" to="#83c092" angle=125
     }
 
     // You can also add a border. It's similar to the focus ring, but always visible.
@@ -192,11 +192,11 @@ layout {
         off
 
         width 4
-        active-color "#CBA6F7"
-        inactive-color "#45475A"
+        active-color "#a7c080"
+        inactive-color "#475258"
 
         // Color of the border around windows that request your attention.
-        urgent-color "#F38BA8"
+        urgent-color "#e67e80"
     }
 
     // You can enable drop shadows for windows.
@@ -233,7 +233,7 @@ layout {
         offset x=0 y=5
 
         // You can also change the shadow color and opacity.
-        color "#11111B99"
+        color "#232a2e99"
     }
 
     // Struts shrink the area occupied by windows, similarly to layer-shell panels.
@@ -256,10 +256,10 @@ layout {
 
 // The bar (was waybar): quickshell config lives at ~/.config/quickshell/shell.qml
 spawn-at-startup "quickshell"
-spawn-at-startup "swaybg" "-i" "/home/sunoke/Pictures/Mocha/nature-valley-2.jpg" "-m" "fill"
+spawn-at-startup "swaybg" "-i" "/home/sunoke/Pictures/everforest-glade.jpg" "-m" "fill"
 
 overview {
-    backdrop-color "#11111B"
+    backdrop-color "#232a2e"
 }
 
 // To run a shell command (with variables, pipes, etc.), use spawn-sh-at-startup:
@@ -331,7 +331,7 @@ window-rule {
     // block-out-from "screencast"
 }
 
-// Rounded corners to match the Catppuccin Mocha look.
+// Rounded corners to match the Everforest Dark Medium look.
 window-rule {
     geometry-corner-radius 14
     clip-to-geometry true
@@ -507,15 +507,18 @@ binds {
     //
     // For example, with 2 workspaces + 1 empty, indices 3, 4, 5 and so on
     // will all refer to the 3rd workspace.
-    Mod+1 { focus-workspace 1; }
-    Mod+2 { focus-workspace 2; }
-    Mod+3 { focus-workspace 3; }
-    Mod+4 { focus-workspace 4; }
-    Mod+5 { focus-workspace 5; }
-    Mod+6 { focus-workspace 6; }
-    Mod+7 { focus-workspace 7; }
-    Mod+8 { focus-workspace 8; }
-    Mod+9 { focus-workspace 9; }
+    // Switch applications: focus the Nth column (application) on the
+    // current workspace, 0 being the 10th.
+    Mod+1 { focus-column 1; }
+    Mod+2 { focus-column 2; }
+    Mod+3 { focus-column 3; }
+    Mod+4 { focus-column 4; }
+    Mod+5 { focus-column 5; }
+    Mod+6 { focus-column 6; }
+    Mod+7 { focus-column 7; }
+    Mod+8 { focus-column 8; }
+    Mod+9 { focus-column 9; }
+    Mod+0 { focus-column 10; }
     Mod+Ctrl+1 { move-column-to-workspace 1; }
     Mod+Ctrl+2 { move-column-to-workspace 2; }
     Mod+Ctrl+3 { move-column-to-workspace 3; }
@@ -526,12 +529,18 @@ binds {
     Mod+Ctrl+8 { move-column-to-workspace 8; }
     Mod+Ctrl+9 { move-column-to-workspace 9; }
 
-    // Move only the focused window and follow it to the workspace.
-    Mod+Shift+1 { move-window-to-workspace 1; }
-    Mod+Shift+2 { move-window-to-workspace 2; }
-    Mod+Shift+3 { move-window-to-workspace 3; }
-    Mod+Shift+4 { move-window-to-workspace 4; }
-    Mod+Shift+5 { move-window-to-workspace 5; }
+    // Switch workspaces by number, 0 being the 10th (index past the
+    // persistent ones refers to the bottommost workspace, same as above).
+    Mod+Shift+1 { focus-workspace 1; }
+    Mod+Shift+2 { focus-workspace 2; }
+    Mod+Shift+3 { focus-workspace 3; }
+    Mod+Shift+4 { focus-workspace 4; }
+    Mod+Shift+5 { focus-workspace 5; }
+    Mod+Shift+6 { focus-workspace 6; }
+    Mod+Shift+7 { focus-workspace 7; }
+    Mod+Shift+8 { focus-workspace 8; }
+    Mod+Shift+9 { focus-workspace 9; }
+    Mod+Shift+0 { focus-workspace 10; }
 
     // Switches focus between the current and the previous workspace.
     // Mod+Tab { focus-workspace-previous; }

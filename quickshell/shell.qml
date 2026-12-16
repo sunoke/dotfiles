@@ -1,6 +1,6 @@
 //@ pragma UseQApplication
 // ─────────────────────────────────────────────────────────────────────────────
-// Niri top bar, desktop rim and slide-out dashboard in Catppuccin Mocha.
+// Niri top bar, desktop rim and slide-out dashboard in Everforest Dark Medium.
 //
 // NOTE: all periodic data uses long-lived `sh while`-loop processes emitting
 // one line per tick (like the niri event socket). FileView is avoided because
@@ -27,26 +27,29 @@ Scope {
         objects: [Pipewire.defaultAudioSink, Pipewire.defaultAudioSource]
     }
 
-    // ─── Catppuccin Mocha theme ───────────────────────────────────────────────
-    readonly property color cBlue: "#89b4fa"
-    readonly property color cMauve: "#cba6f7"
-    readonly property color cLavender: "#b4befe"
-    readonly property color cRed: "#f38ba8"
-    readonly property color cPeach: "#fab387"
-    readonly property color cYellow: "#f9e2af"
-    readonly property color cGreen: "#a6e3a1"
-    readonly property color cSky: "#89dceb"
-    readonly property color cText: "#cdd6f4"
-    readonly property color cSubtext0: "#a6adc8"
-    readonly property color cOverlay0: "#7f849c"
-    readonly property color cSurface0: "#313244"
-    readonly property color cMantle: "#181825"
-    readonly property color cCrust: "#11111b"
-    readonly property color cBlueBg: "#29324b"
-    readonly property color cMauveBg: "#352e46"
-    readonly property color cHover: "#45475a"
-    readonly property color cPanel: "#ef181825"
-    readonly property color cRim: "#70b4befe"
+    // ─── Everforest Dark Medium theme ───────────────────────────────────────────────
+    readonly property color cBlue: "#7fbbb3"
+    readonly property color cPurple: "#d699b6"
+    readonly property color cAccent: cGreen
+    readonly property color cRed: "#e67e80"
+    readonly property color cPeach: "#e69875"
+    readonly property color cYellow: "#dbbc7f"
+    readonly property color cGreen: "#a7c080"
+    readonly property color cSky: "#83c092"
+    readonly property color cText: "#d3c6aa"
+    readonly property color cSubtext0: "#9da9a0"
+    readonly property color cOverlay0: "#859289"
+    readonly property color cSurface0: "#3d484d"
+    readonly property color cMantle: "#2d353b"
+    readonly property color cCrust: "#232a2e"
+    readonly property color cBlueBg: "#3a515d"
+    readonly property color cAccentBg: "#425047"
+    readonly property color cHover: "#475258"
+    readonly property color cPanel: "#ef2d353b"
+    readonly property color cRim: "#70a7c080"
+    // Bar and rail background: same as cMantle but partially transparent.
+    // The first hex byte is the alpha (0xcc ≈ 80%); tweak to taste.
+    readonly property color cBarBg: "#cc2d353b"
     readonly property int panelRadius: 24
     readonly property int barHeight: 26
     readonly property int railWidth: 48
@@ -94,6 +97,25 @@ Scope {
     property var windowsById: ({})
     property var focusedId: null
 
+    // Rail contents for a workspace, in on-screen order. windowsById is keyed
+    // by window id, so Object.values() yields creation order — not the order
+    // windows actually sit in. Sort by niri's layout position
+    // ([column, pos_in_column]) so the rail matches the workspace left to
+    // right; windows without a scrolling-layout position (floating) go last.
+    function railWindowList(workspaceId) {
+        return Object.values(root.windowsById)
+            .filter(w => w.workspace_id === workspaceId)
+            .sort((a, b) => {
+                const ka = a?.layout?.pos_in_scrolling_layout
+                const kb = b?.layout?.pos_in_scrolling_layout
+                if (Array.isArray(ka) && Array.isArray(kb))
+                    return ka[0] - kb[0] || ka[1] - kb[1] || a.id - b.id
+                if (Array.isArray(ka)) return -1
+                if (Array.isArray(kb)) return 1
+                return a.id - b.id
+            })
+    }
+
     function onNiriMsg(line) {
         let msg
         try {
@@ -131,6 +153,29 @@ Scope {
             }
             if (key === "WindowFocusChanged") {
                 root.focusedId = event.id
+                return
+            }
+            // WindowUrgencyChanged { id, urgent }: keep the rail's urgent badge
+            // live without needing a full WindowsChanged snapshot.
+            if (key === "WindowUrgencyChanged") {
+                const w = root.windowsById[event.id]
+                if (w)
+                    root.windowsById = Object.assign({}, root.windowsById, {
+                        [event.id]: Object.assign({}, w, { is_urgent: event.urgent })
+                    })
+                return
+            }
+            // WindowLayoutsChanged { changes: [[id, layout], ...] }: fires whenever
+            // windows are inserted, moved or (un)consumed — this is what keeps the
+            // rail ordered like the workspace as windows move around.
+            if (key === "WindowLayoutsChanged") {
+                const updated = Object.assign({}, root.windowsById)
+                for (const [id, layout] of event.changes) {
+                    const w = updated[id]
+                    if (w)
+                        updated[id] = Object.assign({}, w, { layout: layout })
+                }
+                root.windowsById = updated
                 return
             }
             if (key === "WindowClosed") {
@@ -504,7 +549,13 @@ except sqlite3.Error:
 
     component Bar: PanelWindow {
         id: barWin
-        color: root.cMantle
+        // Translucent window; the background is painted manually below so it
+        // can start after the rail — the rail is translucent too, and two
+        // stacked translucent surfaces in the top-left corner would
+        // double-darken there. The input mask matches the painted area, so
+        // clicks and hovers in the rail's top strip reach the rail beneath.
+        color: "transparent"
+        mask: Region { item: barBg }
         focusable: false
         WlrLayershell.layer: WlrLayer.Overlay
         Scope {
@@ -572,8 +623,22 @@ except sqlite3.Error:
         property var modelData
         screen: modelData
 
+        // Anchored top+left+right: niri pushes the left-anchored surface right
+        // by the rail's 48px exclusive zone, so the window itself lands at
+        // [railWidth .. width] — exactly where the bar must paint. Painting is
+        // done by barBg filling this window (no extra inset: that used to
+        // double-offset to x=96, leaving a 48px void next to the rail once
+        // everything turned translucent). Anchoring left also keeps
+        // ExclusionMode.Auto reserving the top strip so tiled windows stay
+        // below the bar.
         anchors { top: true; left: true; right: true }
         implicitHeight: root.barHeight
+
+        Rectangle {
+            id: barBg
+            anchors.fill: parent
+            color: root.cBarBg
+        }
 
         // The dashboard draws the desktop rim and its expanding top edge.
         ControlCenter {
@@ -595,7 +660,7 @@ except sqlite3.Error:
 
         PanelWindow {
             id: rail
-            color: root.cMantle
+            color: root.cBarBg
             focusable: false
             WlrLayershell.layer: WlrLayer.Overlay
             screen: barWin.screen
@@ -608,6 +673,29 @@ except sqlite3.Error:
                 anchors.bottomMargin: 6
                 spacing: 3
 
+                // ── nix head: tap to toggle the dashboard. Equal 2px padding on
+                // top, left and right — same inset as the task cards below;
+                // the bar's input mask keeps the corner clickable. ──
+                Rectangle {
+                    Layout.fillWidth: true
+                    Layout.topMargin: 2
+                    Layout.leftMargin: 2
+                    Layout.rightMargin: 2
+                    implicitHeight: root.railWidth - 4
+                    radius: 11
+                    color: headHover.hovered ? root.cSurface0 : "transparent"
+                    Behavior on color { ColorAnimation { duration: 140 } }
+                    Text {
+                        anchors.centerIn: parent
+                        text: ""
+                        color: root.cAccent
+                        font.family: root.fontFamily
+                        font.pixelSize: 22
+                    }
+                    HoverHandler { id: headHover }
+                    TapHandler { onTapped: controls.toggle() }
+                }
+
                 Item {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
@@ -615,26 +703,41 @@ except sqlite3.Error:
                     ListView {
                         width: parent.width
                         height: Math.min(parent.height, Math.max(0, count * (root.railWidth - 4 + spacing) - spacing))
-                        // Center on the rail, shifting up only to clear the bottom controls.
-                        y: Math.min(parent.height - height, (rail.height - height) / 2)
+                        // Center in the space between the nix head and the
+                        // bottom controls, never overlapping either.
+                        y: Math.max(0, (parent.height - height) / 2)
                         clip: true
                         spacing: 2
                         model: {
                             const workspace = root.wsList.find(w => w.output === barWin.screen.name && w.is_active)
-                            return workspace ? Object.values(root.windowsById).filter(w =>
-                                w.workspace_id === workspace.id) : []
+                            return workspace ? root.railWindowList(workspace.id) : []
                         }
                         delegate: Rectangle {
                             id: task
                             required property var modelData
                             readonly property bool focused: modelData.id === root.focusedId
-                            readonly property var app: modelData.app_id
-                                ? DesktopEntries.heuristicLookup(modelData.app_id) : null
+                            readonly property var app: {
+                                // DesktopEntries scans .desktop files asynchronously:
+                                // heuristicLookup legitimately returns null early on, and a
+                                // plain lookup binding would cache that null forever (nothing
+                                // notifies it). Reading applications.length pins this binding
+                                // to the scan-completed notification so it re-runs once the
+                                // entry database exists.
+                                DesktopEntries.applications.length
+                                const id = modelData.app_id
+                                if (!id) return null
+                                const entry = DesktopEntries.heuristicLookup(id)
+                                // NoDisplay shim entries (e.g. T3 Code's t3code:// handler)
+                                // can lack Icon= entirely; themed icon dirs also key on the
+                                // raw app id (hicolor/apps/com.t3tools.T3Code.png), so fall
+                                // back to it as the icon name.
+                                return entry && entry.icon ? entry : { icon: id }
+                            }
                             width: root.railWidth - 4
                             x: 2
                             height: width
                             radius: 11
-                            color: focused ? root.cMauveBg : taskHover.hovered ? root.cSurface0 : "transparent"
+                            color: focused ? root.cAccentBg : taskHover.hovered ? root.cSurface0 : "transparent"
                             Behavior on color { ColorAnimation { duration: 140 } }
                             Rectangle {
                                 anchors.verticalCenter: parent.verticalCenter
@@ -642,7 +745,7 @@ except sqlite3.Error:
                                 height: 15
                                 radius: 2
                                 visible: task.focused || task.modelData.is_urgent
-                                color: task.modelData.is_urgent ? root.cRed : root.cLavender
+                                color: task.modelData.is_urgent ? root.cRed : root.cAccent
                             }
                             Image {
                                 id: taskIcon
@@ -659,7 +762,7 @@ except sqlite3.Error:
                                 visible: taskIcon.status !== Image.Ready
                                 text: (task.modelData.app_id || task.modelData.title || "?").split(".").pop().charAt(0).toUpperCase()
                                 font.family: root.fontFamily
-                                color: root.cLavender
+                                color: root.cAccent
                             }
                             HoverHandler {
                                 id: taskHover
@@ -676,6 +779,7 @@ except sqlite3.Error:
                 }
                 // Keep the system tray at the foot of the rail, separate from tasks.
                 Flickable {
+                    id: trayFlick
                     visible: trayColumn.implicitHeight > 0
                     Layout.fillWidth: true
                     implicitHeight: Math.min(trayColumn.implicitHeight + 12, rail.height * 0.25)
@@ -684,7 +788,11 @@ except sqlite3.Error:
                     boundsBehavior: Flickable.StopAtBounds
                     Column {
                         id: trayColumn
-                        anchors.horizontalCenter: parent.horizontalCenter
+                        // Items in a Flickable can only anchor to the contentItem,
+                        // whose width is undefined here (contentWidth unset) — bind
+                        // to the Flickable's viewport width instead so the tray
+                        // column is always centered in the rail.
+                        x: Math.round((trayFlick.width - width) / 2)
                         y: 6
                         spacing: 14
 
@@ -736,6 +844,12 @@ except sqlite3.Error:
                 // ── bluetooth ──
                 Pill {
                     id: btPill
+                    // Pill is 36px wide by default, in a 48px rail that left it
+                    // flush against the left edge; fill the row and inset 2px
+                    // like the task cards above instead.
+                    Layout.fillWidth: true
+                    Layout.leftMargin: 2
+                    Layout.rightMargin: 2
                     implicitHeight: 30
                     visible: root.btInfo.connected.length > 0
                     Text {
@@ -755,28 +869,16 @@ except sqlite3.Error:
 
         RowLayout {
             anchors.fill: parent
-            anchors.leftMargin: 0
+            anchors.leftMargin: 8
             anchors.rightMargin: 8
             spacing: 4
 
+            // Plain item: no capsule background, just the row of workspace dots.
             Item {
-                implicitWidth: root.railWidth
-                Layout.fillHeight: true
-                Layout.rightMargin: 8
-                Text {
-                    anchors.centerIn: parent
-                    anchors.verticalCenterOffset: 2
-                    text: ""
-                    color: root.cLavender
-                    font.family: root.fontFamily
-                    font.pixelSize: 22
-                }
-                TapHandler { onTapped: controls.toggle() }
-            }
-            Pill {
                 id: workspaces
-                implicitWidth: wsRow.implicitWidth + 12
-                color: root.cSurface0
+                Layout.alignment: Qt.AlignVCenter
+                implicitHeight: 24
+                implicitWidth: wsRow.implicitWidth
                 Row {
                     id: wsRow
                     anchors.centerIn: parent
@@ -805,7 +907,7 @@ except sqlite3.Error:
                     anchors.centerIn: parent
                     horizontalAlignment: Text.AlignHCenter
                     text: Qt.formatTime(clock.date, "HH:mm")
-                    color: root.cLavender
+                    color: root.cAccent
                     font.family: root.barTextFamily
                     font.pixelSize: 16
                     font.weight: Font.DemiBold
@@ -832,7 +934,7 @@ except sqlite3.Error:
                     id: t3Text
                     anchors.centerIn: parent
                     text: `T3  ✓ ${t3Pill.counts.completed ?? 0}` + (t3Pill.active ? `  ● ${t3Pill.active}` : "")
-                    color: t3Pill.active ? root.cLavender : root.cSubtext0
+                    color: t3Pill.active ? root.cAccent : root.cSubtext0
                     font.family: root.fontFamily
                     font.pixelSize: 13
                 }
@@ -985,7 +1087,7 @@ except sqlite3.Error:
             width: parent.active ? 24 : hover.containsMouse ? 14 : height
             height: parent.occupied || parent.active || parent.urgent ? 9 : 6
             radius: height / 2
-            color: parent.urgent ? root.cRed : parent.active ? root.cLavender
+            color: parent.urgent ? root.cRed : parent.active ? root.cAccent
                 : hover.containsMouse ? root.cText : parent.occupied ? root.cBlue : root.cOverlay0
             Behavior on width { NumberAnimation { duration: 170; easing.type: Easing.OutCubic } }
             Behavior on color { ColorAnimation { duration: 130 } }

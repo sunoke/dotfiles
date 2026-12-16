@@ -233,7 +233,7 @@ PanelWindow {
                     anchors.leftMargin: 16
                     anchors.verticalCenter: parent.verticalCenter
                     text: ""
-                    color: panel.s.cLavender
+                    color: panel.s.cAccent
                     font.pixelSize: 18
                 }
                 TextInput {
@@ -244,7 +244,7 @@ PanelWindow {
                     verticalAlignment: TextInput.AlignVCenter
                     clip: true
                     color: panel.s.cText
-                    selectionColor: panel.s.cMauveBg
+                    selectionColor: panel.s.cAccentBg
                     font.family: panel.s.fontFamily
                     font.pixelSize: 16
                     Label {
@@ -278,7 +278,7 @@ PanelWindow {
                 Label {
                     x: 10
                     text: pi.running ? "Asking Pi…" : "Pi"
-                    color: panel.s.cLavender
+                    color: panel.s.cAccent
                     font.bold: true
                 }
                 TextEdit {
@@ -295,7 +295,7 @@ PanelWindow {
                     font.family: panel.s.fontFamily
                     font.pixelSize: 14
                     color: panel.s.cText
-                    selectionColor: panel.s.cMauveBg
+                    selectionColor: panel.s.cAccentBg
                 }
             }
             ListView {
@@ -344,7 +344,7 @@ PanelWindow {
                     width: results.width
                     height: 46
                     radius: 14
-                    color: ListView.isCurrentItem ? panel.s.cMauveBg : hover.hovered ? panel.s.cSurface0 : "transparent"
+                    color: ListView.isCurrentItem ? panel.s.cAccentBg : hover.hovered ? panel.s.cSurface0 : "transparent"
                     Behavior on color { ColorAnimation { duration: 100 } }
                     Image {
                         anchors.left: parent.left
@@ -368,7 +368,7 @@ PanelWindow {
                         maximumLineCount: 1
                         elide: Text.ElideRight
                         text: entry.modelData.name
-                        color: entry.ListView.isCurrentItem ? panel.s.cLavender : panel.s.cText
+                        color: entry.ListView.isCurrentItem ? panel.s.cAccent : panel.s.cText
                     }
                     HoverHandler { id: hover }
                     TapHandler { onTapped: results.launch(entry.index) }
@@ -387,7 +387,7 @@ PanelWindow {
                 text: Qt.formatDate(clock.date, "MMMM yyyy")
                 font.pixelSize: 22
                 font.bold: true
-                color: panel.s.cMauve
+                color: panel.s.cPurple
             }
             Grid {
                 columns: 7
@@ -402,7 +402,7 @@ PanelWindow {
                         width: 36
                         height: 32
                         radius: 12
-                        color: today ? panel.s.cLavender : "transparent"
+                        color: today ? panel.s.cAccent : "transparent"
                         Label {
                             anchors.centerIn: parent
                             text: parent.index < 7 ? ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"][parent.index]
@@ -431,7 +431,7 @@ PanelWindow {
                     anchors.verticalCenter: parent.verticalCenter
                     text: Qt.formatDate(clock.date, "dddd, d MMMM yyyy")
                     font.bold: true
-                    color: panel.s.cLavender
+                    color: panel.s.cAccent
                 }
                 Label { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; text: "×"; font.pixelSize: 22 }
                 MouseArea {
@@ -471,11 +471,11 @@ PanelWindow {
                 Layout.fillWidth: true
                 implicitHeight: 40
                 radius: 12
-                color: mic.containsMouse ? panel.s.cHover : panel.s.cMauveBg
+                color: mic.containsMouse ? panel.s.cHover : panel.s.cAccentBg
                 Label {
                     anchors.centerIn: parent
                     text: panel.s.voxtypeStatus.text + "  Voxtype · " + panel.s.voxtypeStatus.alt
-                    color: panel.s.cMauve
+                    color: panel.s.cPurple
                 }
                 MouseArea {
                     id: mic

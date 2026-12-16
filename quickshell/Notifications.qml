@@ -23,18 +23,18 @@ Scope {
     readonly property int maxVisible: 4
     readonly property int popupTimeoutMs: 5000
 
-    // Catppuccin Mocha palette shared conceptually with shell.qml.
-    readonly property color cBlue: "#89b4fa"
-    readonly property color cMauve: "#cba6f7"
-    readonly property color cRed: "#f38ba8"
-    readonly property color cText: "#cdd6f4"
-    readonly property color cSubtext: "#a6adc8"
-    readonly property color cMantle: "#181825"
-    readonly property color cRim: "#70b4befe"
-    readonly property color cSurface: "#313244"
-    readonly property color cCriticalSurface: "#402937"
-    readonly property color cMauveBg: "#352e46"
-    readonly property color cHover: "#45475a"
+    // Everforest Dark Medium palette shared conceptually with shell.qml.
+    readonly property color cBlue: "#7fbbb3"
+    readonly property color cPurple: "#d699b6"
+    readonly property color cRed: "#e67e80"
+    readonly property color cText: "#d3c6aa"
+    readonly property color cSubtext: "#9da9a0"
+    readonly property color cMantle: "#2d353b"
+    readonly property color cRim: "#70a7c080"
+    readonly property color cSurface: "#3d484d"
+    readonly property color cCriticalSurface: "#514045"
+    readonly property color cAccentBg: "#425047"
+    readonly property color cHover: "#475258"
 
     function showsOn(screen) {
         if (focusedOutput !== "")
@@ -182,7 +182,7 @@ Scope {
         implicitHeight: content.implicitHeight + 28
         radius: 16
         color: urgency === NotificationUrgency.Critical ? root.cCriticalSurface
-            : cardMouse.containsMouse ? root.cSurface : root.cMauveBg
+            : cardMouse.containsMouse ? root.cSurface : root.cAccentBg
         Behavior on color { ColorAnimation { duration: 120 } }
 
         // This is declared before the content so action and close buttons take
@@ -219,7 +219,7 @@ Scope {
                 Text {
                     Layout.fillWidth: true
                     text: card.notification?.appName || "Notification"
-                    color: card.urgency === NotificationUrgency.Critical ? root.cRed : root.cMauve
+                    color: card.urgency === NotificationUrgency.Critical ? root.cRed : root.cPurple
                     font.bold: true
                     font.family: "Lilex Nerd Font"
                     font.pixelSize: 12
@@ -310,7 +310,7 @@ Scope {
                         width: Math.min(actionLabel.implicitWidth + 20, 240)
                         height: 32
                         radius: 8
-                        color: actionMouse.containsMouse ? root.cHover : root.cMauveBg
+                        color: actionMouse.containsMouse ? root.cHover : root.cAccentBg
                         border.width: 0
 
                         Text {

@@ -335,6 +335,10 @@ in
     source = ./alacritty;
     recursive = true;
   };
+  home.file."Pictures/everforest-glade.jpg" = {
+    source = ./wallpapers/everforest-glade.jpg;
+    force = true;
+  };
   xdg.configFile."niri/config.kdl".source = ./niri/config.kdl;
   xdg.configFile."quickshell/shell.qml".source = ./quickshell/shell.qml;
   xdg.configFile."quickshell/ControlCenter.qml".source = ./quickshell/ControlCenter.qml;
@@ -361,6 +365,11 @@ in
 
   home.file.".pi/agent/themes/catppuccin-mocha.json" = {
     source = ./pi/catppuccin-mocha.json;
+    force = true;
+  };
+
+  home.file.".t3/userdata/themes/everforest-dark-medium.json" = {
+    source = ./t3/everforest-dark-medium.json;
     force = true;
   };
 
