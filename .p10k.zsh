@@ -37,14 +37,14 @@
   # Zsh >= 5.1 is required.
   [[ $ZSH_VERSION == (5.<1->*|<6->.*) ]] || return
 
-  # Catppuccin Mocha
-  local grey='#9399b2'     # Overlay 2
-  local red='#f38ba8'
-  local yellow='#f9e2af'
-  local blue='#89b4fa'
-  local magenta='#cba6f7'  # Mauve
-  local cyan='#94e2d5'     # Teal
-  local white='#cdd6f4'    # Text
+  # Everforest Dark Medium
+  local grey='#859289'     # grey
+  local red='#e67e80'
+  local yellow='#dbbc7f'
+  local blue='#7fbbb3'
+  local magenta='#d699b6'  # purple
+  local cyan='#83c092'     # aqua
+  local white='#d3c6aa'    # foreground
 
   # Left prompt segments.
   typeset -g POWERLEVEL9K_LEFT_PROMPT_ELEMENTS=(
