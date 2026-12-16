@@ -330,7 +330,10 @@ in
     initContent = "source ~/.p10k.zsh";
   };
 
-  home.file.".p10k.zsh".source = ./.p10k.zsh;
+  home.file.".p10k.zsh" = {
+    source = ./.p10k.zsh;
+    force = true;   # deliberately replaces the pre-Catppuccin prompt
+  };
   xdg.configFile."alacritty" = {
     source = ./alacritty;
     recursive = true;
